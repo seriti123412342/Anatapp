@@ -3,7 +3,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from datetime import datetime, timezone
 from pwdlib import PasswordHash
 from sqlalchemy import ForeignKey, Table, Column, CheckConstraint, String, JSON
-
+from sqlalchemy import DateTime
 class Base(DeclarativeBase):
     pass
 
@@ -79,5 +79,6 @@ class EntityData(Base):
     fields: Mapped[list[dict]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=datetime.now)
     entity: Mapped["Entity"] = relationship(back_populates="history")
-    guide: Mapped["Guide"] = relationship(back_populates="history")
-    
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc)
+    )

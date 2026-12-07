@@ -9,7 +9,7 @@ class Question(BaseModel):
 
 class IntegerFieldSchema(BaseModel):
     data: int
-    data2: int
+
 
 class FieldSchema(BaseModel):
     key: str

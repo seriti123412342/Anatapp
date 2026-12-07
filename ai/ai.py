@@ -21,5 +21,7 @@ async def ask_ai(question: str):
 
     content = response.choices[0].message.content
     print("AI RESPONSE:", repr(content))
-
+    print(repr(response))
+    if not content:
+        raise ValueError("AI вернул пустой ответ")
     return json.loads(content)

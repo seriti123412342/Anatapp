@@ -27,8 +27,8 @@ from bs4 import BeautifulSoup
 import re
 
 @router.post("/create_entity")
-async def create_entity(ques: Question, session: SessionDep, Browser: BrowserDep):
-    entity, guide, history = await build_entity_and_history_from_url(ques, session, Browser)
+async def create_entity(ques: Question, session: SessionDep, browser: BrowserDep):
+    entity, guide, history = await build_entity_and_history_from_url(ques, session, browser)
     return {
             "entity": entity,
             "guide": guide, 

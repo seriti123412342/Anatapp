@@ -18,54 +18,43 @@ def detect_platform(url: str):
 
     return "generic"
 
-async def extract_data(g: Guide):
+async def extract_data(g: Guide, browser: Browser):
     result = []
+    is_broken = False
+    context = await browser.new_context()
 
-    context = await Browser.new_context()
     try:
         page = await context.new_page()
         await page.goto(g.url, wait_until="domcontentloaded", timeout=15000)
-    
 
         for item in g.selectors:
-            
+            selector = item["selector"]
+
+            if not isinstance(selector, str) or not selector.strip():
+                continue
+
             field = next(
-                field for field in g.entity.fields
+                field for field in g.entity.fields                
                 if field["key"] == item["key"]
             )
+
             data_type = field["data_type"]
-
-            selector = item["selector"]
-            print(repr(item))
-            print(repr(selector), type(selector))
+            
             element = page.locator(selector)
-
-            await element.wait_for(
-                state="attached",
-                timeout=10000
-            )
             count = await element.count()
 
             if item["method"] == "exists":
                 value = count > 0
-
-            elif count == 0:
-                raise ValueError(f"Элемент не найден: {selector}")
-
-            elif count > 1:
-                raise ValueError(
-                    f"Селектор {selector} нашёл {count} элементов. "
-                    f"Нужно уточнить селектор."
-                )
-
-            if item["method"] == "text":
+            elif count != 1:
+                is_broken = True
+                continue
+            elif item["method"] == "text":
                 value = await element.inner_text()
-
             elif item["method"] == "attribute":
                 value = await element.get_attribute(item["attribute"])
-
-
-
+            else:
+                raise ValueError(f"Неизвестный метод: {item['method']}")
+            
             transform = item.get("transform")
 
             if transform:
@@ -79,7 +68,7 @@ async def extract_data(g: Guide):
                     value = float(clean_str)
 
 
-            elif data_type == "int":
+            elif data_type in ["int", "integer"]:
                 found = re.search(r"\d+[.,]?\d*", str(value))
                 if found:
                     clean_str = found.group().replace(",", ".")
@@ -89,10 +78,11 @@ async def extract_data(g: Guide):
                 "key": item["key"],
                 "value": value
             })
+            
     finally:
             await context.close()
         
-    return result
+    return result, is_broken
 
 
 
@@ -138,11 +128,11 @@ def clear_trash_tags(html, trash_tags):
 
 
 
-async def build_entity_and_history_from_url(ques: Question, session: SessionDep, Browser: Browser):
+async def build_entity_and_history_from_url(ques: Question, session: SessionDep, browser: Browser):
 
     url = str(ques.url)
 
-    context = await Browser.new_context()
+    context = await browser.new_context()
     try:
         page = await context.new_page()
         await page.goto(url, wait_until="domcontentloaded", timeout=15000)
@@ -156,14 +146,14 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
 
     result = await ask_ai(create_entity_prompt(html, ques))
 
-
+    
     entity = Entity(fields=result["fields"], user_id=4)
     guide = Guide(selectors=result["selectors"], entity=entity, url=str(ques.url), text_in_prompt=ques.text)
     session.add(entity)
     session.add(guide)
     await session.flush()
 
-    data = await extract_data(guide)
+    data, is_broken = await extract_data(guide, browser)
     await session.commit()
 
     history = EntityData(entity_id=entity.id, fields=data)
@@ -179,11 +169,11 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
 
 
 
-async def build_entity_from_url(ques: Question, session: SessionDep, Browser: Browser, entity_to_update: Entity):
+async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity):
 
     url = str(ques.url)
 
-    context = await Browser.new_context()
+    context = await browser.new_context()
     try:
         page = await context.new_page()
         await page.goto(url)
@@ -232,32 +222,16 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
 )
     entities = e_d.scalars().all()
 
-    is_change_guide = False
+
     histories = []
     preveious_exists = 0
     result = []
-    guides = []
-    history_list_to_prompt = []
-    current_data = {}
 
 
-    for item in entities:
-        guide = item.guide
-        guides.append(guide)
-        data = await extract_data(guide)
-        current_data[item.id] = data
-        history_list_to_prompt.append(data)
-
-    changed_list = await is_changed_html_prompt(history_list_to_prompt, guides)
         
     for item in entities:
-        is_change_guide = False
         guide = item.guide
-        
-        if guide.id in changed_list:
-            is_change_guide = True
 
-            
         previous = await session.scalar(
         select(EntityData)
         .where(EntityData.entity_id == item.id)
@@ -267,28 +241,32 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
 
         differences = 0
  
-        data = current_data[item.id]
-
+        data, is_broken = await extract_data(guide, browser)
+        
 
         for field in item.fields:
             value = next((x["value"] for x in data if x["key"] == field["key"]), None)
+            if value is None:
+                continue   
             data_type = field["data_type"]
             if data_type == "int" and type(value) is not int:
-                is_change_guide = True
+                is_broken = True
             elif data_type == "float" and not isinstance(value, (int, float)):
-                is_change_guide = True
+                is_broken = True
             elif data_type == "string" and not isinstance(value, str):
-                is_change_guide = True
-            if is_change_guide:
+                is_broken = True
+            if is_broken:
                 break
 
-        if is_change_guide:
+        if is_broken:
                 ques = Question(
                     text=item.guide.text_in_prompt,
                     url=item.guide.url
                     )
-                item, guide = await build_entity_from_url(ques=ques, session=session, Browser=browser)
-                data = await extract_data(guide)
+                new_item, new_guide = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
+                guide = new_guide
+                item = new_item
+                data, is_broken = await extract_data(guide, browser)
 
 
         history = EntityData(entity_id=item.id, fields=data)
@@ -299,9 +277,21 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
             for field in item.fields:
                 key = field["key"]
 
-                if field["data_type"] in ["float", "int"]:
+                if field["data_type"] in ["float", "int", "integer"]:
+                    
                     new_value = next((x["value"] for x in data if x["key"] == key), None)
                     old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
+                    
+                    if new_value is None or old_value is None:
+                        continue
+                    
+                    if data_type == "float":
+                        new_value = float(new_value)
+                        old_value = float(old_value)
+                    else:
+                        new_value = int(new_value)
+                        old_value = int(old_value)
+                    
                     differences = new_value - old_value
                     
                     result.append({
@@ -314,8 +304,12 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
                 elif field["data_type"] == "string":
                     old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
                     new_value = next((x["value"] for x in data if x["key"] == key), None)
-                    differences = new_value
+                    
+                    if new_value is None or old_value is None:
+                        
+                        continue
 
+                    differences = new_value
                     result.append({
                             "entity_id": item.id,
                             "key": field["key"],
