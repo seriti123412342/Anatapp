@@ -38,7 +38,7 @@ async def create_entity(ques: Question, session: SessionDep, Browser: BrowserDep
 
 
 @router.post("/update_entities")
-async def update_entity(session: SessionDep, user: IntegerFieldSchema, browser: BrowserDep):
+async def update_history(session: SessionDep, user: IntegerFieldSchema, browser: BrowserDep):
     result, histories, preveious_exists = await update_histories(session, user, browser)
     session.add_all(histories)
     await session.commit()
