@@ -81,8 +81,3 @@ class EntityData(Base):
     entity: Mapped["Entity"] = relationship(back_populates="history")
     guide: Mapped["Guide"] = relationship(back_populates="history")
     
-class BookModel(Base):
-    __tablename__ = "books"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    title: Mapped[str] = mapped_column()

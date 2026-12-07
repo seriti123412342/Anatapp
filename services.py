@@ -6,7 +6,8 @@ from db import SessionDep
 from ai.ai_prompts import *
 from playwright.async_api import Browser, async_playwright
 from ai.ai import ask_ai
-
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from urllib.parse import urlparse
 
 def detect_platform(url: str):
@@ -20,10 +21,11 @@ def detect_platform(url: str):
 async def extract_data(g: Guide):
     result = []
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch()
-        page = await browser.new_page()
-        await page.goto(str(g.url), wait_until="domcontentloaded", timeout=30000)
+    context = await Browser.new_context()
+    try:
+        page = await context.new_page()
+        await page.goto(g.url, wait_until="domcontentloaded", timeout=15000)
+    
 
         for item in g.selectors:
             
@@ -87,9 +89,12 @@ async def extract_data(g: Guide):
                 "key": item["key"],
                 "value": value
             })
-
-        await browser.close()
+    finally:
+            await context.close()
+        
     return result
+
+
 
 
 import base64
@@ -110,6 +115,10 @@ def apply_transform(value: str, transform: str):
 
 
 
+
+
+
+
 def clear_trash_tags(html, trash_tags):
     from bs4 import BeautifulSoup
 
@@ -127,6 +136,8 @@ def clear_trash_tags(html, trash_tags):
 
 
 
+
+
 async def build_entity_and_history_from_url(ques: Question, session: SessionDep, Browser: Browser):
 
     url = str(ques.url)
@@ -134,7 +145,7 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
     context = await Browser.new_context()
     try:
         page = await context.new_page()
-        await page.goto(url)
+        await page.goto(url, wait_until="domcontentloaded", timeout=15000)
         html = await page.content()
     finally:
         await context.close()
@@ -163,6 +174,8 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
 
     
     return entity, guide, history
+
+
 
 
 
@@ -197,3 +210,121 @@ async def build_entity_from_url(ques: Question, session: SessionDep, Browser: Br
     await session.refresh(entity_to_update.guide)
 
     return entity_to_update, entity_to_update.guide
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+async def update_histories(session: SessionDep, user: IntegerFieldSchema, browser: Browser):
+    e_d = await session.execute(
+    select(Entity)
+    .options(selectinload(Entity.guide))
+    .where(Entity.user_id == user.data)
+)
+    entities = e_d.scalars().all()
+
+    is_change_guide = False
+    histories = []
+    preveious_exists = 0
+    result = []
+    guides = []
+    history_list_to_prompt = []
+    current_data = {}
+
+
+    for item in entities:
+        guide = item.guide
+        guides.append(guide)
+        data = await extract_data(guide)
+        current_data[item.id] = data
+        history_list_to_prompt.append(data)
+
+    changed_list = await is_changed_html_prompt(history_list_to_prompt, guides)
+        
+    for item in entities:
+        is_change_guide = False
+        guide = item.guide
+        
+        if guide.id in changed_list:
+            is_change_guide = True
+
+            
+        previous = await session.scalar(
+        select(EntityData)
+        .where(EntityData.entity_id == item.id)
+        .order_by(EntityData.created_at.desc())
+        .limit(1)
+        )
+
+        differences = 0
+ 
+        data = current_data[item.id]
+
+
+        for field in item.fields:
+            value = next((x["value"] for x in data if x["key"] == field["key"]), None)
+            data_type = field["data_type"]
+            if data_type == "int" and type(value) is not int:
+                is_change_guide = True
+            elif data_type == "float" and not isinstance(value, (int, float)):
+                is_change_guide = True
+            elif data_type == "string" and not isinstance(value, str):
+                is_change_guide = True
+            if is_change_guide:
+                break
+
+        if is_change_guide:
+                ques = Question(
+                    text=item.guide.text_in_prompt,
+                    url=item.guide.url
+                    )
+                item, guide = await build_entity_from_url(ques=ques, session=session, Browser=browser)
+                data = await extract_data(guide)
+
+
+        history = EntityData(entity_id=item.id, fields=data)
+        histories.append(history)
+
+        if previous:
+            preveious_exists += 1
+            for field in item.fields:
+                key = field["key"]
+
+                if field["data_type"] in ["float", "int"]:
+                    new_value = next((x["value"] for x in data if x["key"] == key), None)
+                    old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
+                    differences = new_value - old_value
+                    
+                    result.append({
+                            "entity_id": item.id,
+                            "key": field["key"],
+                            "differences": differences,
+                            "final": f"Ваши данные изменились на {differences} за последнее обновление"
+                            })
+                
+                elif field["data_type"] == "string":
+                    old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
+                    new_value = next((x["value"] for x in data if x["key"] == key), None)
+                    differences = new_value
+
+                    result.append({
+                            "entity_id": item.id,
+                            "key": field["key"],
+                            "differences": differences,
+                            "final": f"Ваши данные из:{old_value} стали:{differences} за последнее обновление"
+                            })
+
+    return result, histories, preveious_exists
+
+
+
+

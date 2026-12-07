@@ -1,5 +1,5 @@
 
-from models import EntityData
+from models import EntityData, Guide
 
 
 def create_entity_prompt(html, data):
@@ -50,17 +50,31 @@ def create_entity_prompt(html, data):
     "transform": null
     """
 
-def is_changed_html_prompt(data: EntityData):
-        return f"""
-    Определи, соответствуют ли текущие данные исходному запросу пользователя.
+def is_changed_html_prompt(historylist: list, guidelist: list):
+    data = "\n\n".join(
+        f"""
+        GUIDE ID: {guide.id}
+        Запрос пользователя: {guide.text_in_prompt}
 
-    Запрос пользователя: {data.guide.text_in_prompt}
-    URL: {data.guide.url}
-    Полученные данные: {data.fields}
+        HISTORY:
+        {history.fields}
+        """
+        for guide in guidelist
+        for history in historylist
+        if history.entity_id == guide.entity_id
+    )
 
-    Если данные больше не соответствуют запросу или их структура
-    изменилась настолько, что требуется обновить Guide, верни true.
-    Иначе верни false.
+    return f"""
+    Определи, какие HISTORY логически не соответствуют
+    запросам пользователей в соответствующих GUIDE.
 
-    Ответ строго: true или false.
+    {data}
+
+    Верни ID только тех GUIDE, которые требуют обновления.
+
+    Ответ строго в формате списка:
+    [1, 2, 3]
+
+    Если все данные соответствуют:
+    []
     """
