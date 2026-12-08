@@ -30,12 +30,6 @@ def ManyToMany(firstmodel, secondmodel):
 
 
 
-def autoForeignKey(data, column="id"):
-    """
-    on data-write model whats you want did: ForeignKey("some.id")
-    """
-    foreignid = f"{data.__tablename__}.{column}"
-    return ForeignKey(foreignid)
 
 password_hash = PasswordHash.recommended()
 
@@ -56,15 +50,15 @@ class Entity(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     fields: Mapped[list[dict]] = mapped_column(JSON)
-    history: Mapped[list["EntityData"]] = relationship(back_populates="entity")
-    guide: Mapped["Guide"] = relationship(back_populates="entity")
-    user_id: Mapped[int] = mapped_column(autoForeignKey(UserModel))
+    history: Mapped[list["EntityData"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
+    guide: Mapped["Guide"] = relationship(back_populates="entity", cascade="all, delete-orphan")
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
 
 class Guide(Base):
     __tablename__ = "guide"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    entity_id: Mapped[int] = mapped_column(autoForeignKey(Entity))
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
     url: Mapped[str]
     selectors: Mapped[dict] = mapped_column(JSON)
     entity: Mapped["Entity"] = relationship(back_populates="guide")
@@ -75,7 +69,7 @@ class EntityData(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    entity_id: Mapped[int] = mapped_column(autoForeignKey(Entity))
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
     fields: Mapped[list[dict]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=datetime.now)
     entity: Mapped["Entity"] = relationship(back_populates="history")

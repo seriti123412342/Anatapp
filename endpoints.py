@@ -37,7 +37,7 @@ async def create_entity(ques: Question, session: SessionDep, browser: BrowserDep
 
 
 
-@router.post("/update_entities")
+@router.post("/update_histories")
 async def update_history(session: SessionDep, user: IntegerFieldSchema, browser: BrowserDep):
     result, histories, preveious_exists = await update_histories(session, user, browser)
     session.add_all(histories)
@@ -46,9 +46,26 @@ async def update_history(session: SessionDep, user: IntegerFieldSchema, browser:
     if preveious_exists > 0:        
         return {"result": result,
                 "histories": histories,}
-        
     
-
     return {"histories": histories}
     
 
+@router.post("/update_one_history/{entity_id}")
+async def update_one_history(session: SessionDep, entity_id: int, browser: BrowserDep):
+    result = await session.execute(
+        select(Entity)
+        .options(selectinload(Entity.guide))
+        .where(Entity.id == entity_id)
+    )
+    
+    entity = result.scalar_one_or_none()
+   
+    guide = entity.guide
+    data, is_broken = await extract_data(guide, browser)
+
+
+    history = EntityData(entity_id=entity.id, fields=data)
+
+    return {
+        "history": history,
+        "is_broken": is_broken}

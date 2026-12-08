@@ -8,6 +8,8 @@ api_key = os.getenv("AI_API_KEY")
 client = AsyncOpenAI(
     base_url="https://api.freepay.space/v1",
     api_key=api_key,
+    timeout=90.0,
+    max_retries=2
 )
 
 async def ask_ai(question: str):

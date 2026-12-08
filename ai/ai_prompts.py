@@ -55,7 +55,6 @@ def create_entity_prompt(html, data):
         "fields": [
             {{
                 "key": "price",
-                "name": "Цена",
                 "description": "Текущая цена товара",
                 "data_type": "float",
                 "unit": "RUB",
@@ -64,7 +63,7 @@ def create_entity_prompt(html, data):
         ],
         "selectors": [
             {{
-                "key": "price",
+                "key": "тот же key из fields",
                 "selector": ".product-price",
                 "method": "text",
                 "transform": "regex:payment-value\">([0-9]+(?:\\.[0-9]+)?)\\s*₽"
@@ -75,33 +74,4 @@ def create_entity_prompt(html, data):
 
     Если значение уже извлекается в нужном формате, укажи:
     "transform": null
-    """
-
-def is_changed_html_prompt(historylist: list, guidelist: list):
-    data = "\n\n".join(
-        f"""
-        GUIDE ID: {guide.id}
-        Запрос пользователя: {guide.text_in_prompt}
-
-        HISTORY:
-        {history.fields}
-        """
-        for guide in guidelist
-        for history in historylist
-        if history.entity_id == guide.entity_id
-    )
-
-    return f"""
-    Определи, какие HISTORY логически не соответствуют
-    запросам пользователей в соответствующих GUIDE.
-
-    {data}
-
-    Верни ID только тех GUIDE, которые требуют обновления.
-
-    Ответ строго в формате списка:
-    [1, 2, 3]
-
-    Если все данные соответствуют:
-    []
     """

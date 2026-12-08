@@ -76,7 +76,7 @@ async def extract_data(g: Guide, browser: Browser):
 
             result.append({
                 "key": item["key"],
-                "value": value
+                "value": value 
             })
             
     finally:
@@ -211,9 +211,6 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
 
 
-
-
-
 async def update_histories(session: SessionDep, user: IntegerFieldSchema, browser: Browser):
     e_d = await session.execute(
     select(Entity)
@@ -259,17 +256,26 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
                 break
 
         if is_broken:
-                ques = Question(
-                    text=item.guide.text_in_prompt,
-                    url=item.guide.url
-                    )
-                new_item, new_guide = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
-                guide = new_guide
-                item = new_item
-                data, is_broken = await extract_data(guide, browser)
+            
+            broken_selectors = [
+                s for s in item.guide.selectors
+                if s.get("selector") is not None
+            ]
+
+            if not broken_selectors:
+                continue
+            ques = Question(
+                text=item.guide.text_in_prompt,
+                url=item.guide.url
+                )
+            new_item, new_guide = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
+            guide = new_guide
+            item = new_item
+            data, is_broken = await extract_data(guide, browser)
 
 
         history = EntityData(entity_id=item.id, fields=data)
+
         histories.append(history)
 
         if previous:
@@ -301,7 +307,7 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
                             "final": f"Ваши данные изменились на {differences} за последнее обновление"
                             })
                 
-                elif field["data_type"] == "string":
+                elif field["data_type"] in ["string", "str"]:
                     old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
                     new_value = next((x["value"] for x in data if x["key"] == key), None)
                     
@@ -310,12 +316,21 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
                         continue
 
                     differences = new_value
-                    result.append({
+                    if old_value == new_value:
+                        result.append({
                             "entity_id": item.id,
                             "key": field["key"],
                             "differences": differences,
-                            "final": f"Ваши данные из:{old_value} стали:{differences} за последнее обновление"
+                            "final": f"Ваши данные {differences} Не изменились за последнее обновление "
                             })
+                    else:
+                        result.append({
+                                "entity_id": item.id,
+                                "key": field["key"],
+                                "differences": differences,
+                                "final": f"Ваши данные из:{old_value} стали:{differences} за последнее обновление"
+                                })
+                        
 
     return result, histories, preveious_exists
 
