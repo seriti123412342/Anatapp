@@ -20,82 +20,53 @@ import time
 import asyncio
 
 
-from patchright.async_api import async_playwright
-import asyncio
+# from patchright.async_api import async_playwright
+# import asyncio
 
-# async def inspect_page(url: str, selector: str):
+# async def inspect_page(url: str, selector: str, endpoint_url: str):
 #     async with async_playwright() as p:
 #         browser = await p.chromium.connect_over_cdp(endpoint_url)
-
+        
+#         page = await browser.contexts[0].new_page()
+#         await page.wait_for_timeout(2000)
 #         try:
-#             page = await browser.contexts[0].new_page()
-
-#             await page.goto(
-#                 url,
-#                 wait_until="domcontentloaded",
-#                 timeout=30000
-#             )
-
-#             await page.wait_for_selector(selector, timeout=15000)
-
-#             elements = page.locator(selector)
-#             count = await elements.count()
-
-#             results = []
-
-#             for i in range(count):
-#                 element = elements.nth(i)
-
-#                 results.append({
-#                     "index": i,
-#                     "text": await element.inner_text(),
-#                     "html": await element.evaluate(
-#                         "(el) => el.outerHTML"
-#                     ),
-#                     "visible": await element.is_visible()
-#                 })
-
-#             return results
-
+#             await page.goto(url)
+#             elements = await page.locator(selector).all_inner_texts()
+#             return elements
 #         finally:
 #             await page.close()
 
-# result = asyncio.run(inspect_page(
-#     "https://plati.market/itm/auto-steam-turkey-usa-gift-key-code-kod-popoln-tl-tr-usd/3651125",
-#     "#seller_info_popup_template .id_seller_info_popup .body-semibold"
-# ))
+
 
 # # print(result)
+# # async def extract_text(url: str, selector: str):
+# #     async with async_playwright() as p:
+# #         browser = await p.chromium.launch(headless=False)
 
-# print(result)
-# async def extract_text(url: str, selector: str):
-#     async with async_playwright() as p:
-#         browser = await p.chromium.launch(headless=False)
+# #         try:
+# #             page = await browser.new_page()
 
-#         try:
-#             page = await browser.new_page()
+# #             await page.goto(url, wait_until="domcontentloaded")
 
-#             await page.goto(url, wait_until="domcontentloaded")
+# #             element = page.locator(selector).first
 
-#             element = page.locator(selector).first
+# #             value = await element.inner_text()
+# #             html = await element.inner_html()
+# #             count = await page.locator(selector).count()
 
-#             value = await element.inner_text()
-#             html = await element.inner_html()
-#             count = await page.locator(selector).count()
+# #             print("TEXT:", repr(value))
+# #             print("HTML:", html)
+# #             print("COUNT:", count)
 
-#             print("TEXT:", repr(value))
-#             print("HTML:", html)
-#             print("COUNT:", count)
+# #             return value
 
-#             return value
-
-#         finally:
-#             await browser.close()
+# #         finally:
+# #             await browser.close()
 
 
-# result = asyncio.run(extract_text(
-#     "https://plati.market/itm/24-7-chat-gpt-6-1m-plus-pro-no-login-renewal-codex/4339392",
-#     ".product_price2"
-# ))
+# # result = asyncio.run(extract_text(
+# #     "https://plati.market/itm/24-7-chat-gpt-6-1m-plus-pro-no-login-renewal-codex/4339392",
+# #     ".product_price2"
+# # ))
 
-# print("RESULT:", result)
+# # print("RESULT:", result)

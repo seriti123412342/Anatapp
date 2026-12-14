@@ -1,6 +1,6 @@
 from unittest import result
 
-from fastapi import FastAPI, HTTPException, APIRouter, Depends
+from fastapi import FastAPI, HTTPException, APIRouter, Depends, Request
 from ai.ai import *
 import uvicorn
 from schemas import BookSchema, IntegerFieldSchema, Question
@@ -17,7 +17,7 @@ from patchright.async_api import Browser, async_playwright
 from ai.ai_prompts import *
 from services import *
 import time
-from fastapi import Request
+
 
 import httpx
 from bs4 import BeautifulSoup
@@ -63,101 +63,12 @@ async def update_history(session: SessionDep, user: IntegerFieldSchema, request:
 
 @router.post("/update_one_history/{entity_id}")
 async def update_one_history(session: SessionDep, entity_id: int, request: Request):
-    histories = []
-    no_changed_history = []
-    result = []
-    differences = None
-    entity_result = await session.execute(
-        select(Entity)
-        .options(selectinload(Entity.guide))
-        .where(Entity.id == entity_id)
-    )
-    
-    entity = entity_result.scalar_one_or_none()
-    if entity is None:
-        raise HTTPException(
-        status_code=404,
-        detail="Entity не найдена"
-    )
-
-    previous = await session.scalar(
-        select(EntityData)
-        .where(EntityData.entity_id == entity.id)
-        .order_by(EntityData.created_at.desc())
-        .limit(1)
-        )
-    
-
-    guide = entity.guide
     async with async_playwright() as p:
         endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
-        data, is_broken = await extract_data(guide, browser)
 
-    history = EntityData(entity_id=entity.id, fields=data)
+        result, histories, no_changed_history = await update_one_history_serv(session, entity_id, browser)
 
-    for field in entity.fields:
-            key = field["key"]
-
-            new_value = next((x["value"] for x in data if x["key"] == key), None)
-            old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
-
-
-            if old_value != new_value:
-                histories.append(history)
-            else:
-                no_changed_history.append(history)
-
-            if previous:    
-                if field["data_type"] in ["float", "int", "integer"]:
-                    if new_value is None or old_value is None:
-                        continue
-
-                    if field["data_type"] == "float":
-                        new_value = float(new_value)
-                        old_value = float(old_value)
-                    else:
-                        new_value = int(new_value)
-                        old_value = int(old_value)
-
-                    
-                    differences = new_value - old_value
-                    if new_value == old_value:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": "нет изменений"
-                            })
-                    else:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": f"изменилось на {differences}"
-                            })
-                else:
-                    differences = new_value
-                    if old_value == new_value:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": "нет изменений"
-                            })
-                    else:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": f"изменилось на {differences}"
-                            })
-            else:
-                result.append({
-                    "key": field["key"],
-                    "history_value": new_value,
-                    "final": f"Ваша история: {new_value}"
-                    })
     session.add_all(histories)
     await session.commit()
 
@@ -166,3 +77,32 @@ async def update_one_history(session: SessionDep, entity_id: int, request: Reque
         "no_changed_history": no_changed_history,
         "result": result,
         }
+
+
+
+@router.post("/update_entity/{entity_id}")
+async def update_entity(session: SessionDep, entity_id: int, request: Request):
+    entity = await session.scalar(
+    select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id)
+    )
+
+    
+    if entity is None:
+        raise HTTPException(status_code=404, detail="Entity не найдена")
+
+    if entity.guide is None:
+        raise HTTPException(status_code=404, detail="Guide не найден")
+
+    ques = Question(
+        text=entity.guide.text_in_prompt,
+        url=entity.guide.url
+        )
+    
+    async with async_playwright() as p:
+        endpoint_url = request.app.state.endpoint_url
+        browser = await p.chromium.connect_over_cdp(endpoint_url)
+        new_entity = await update_entity_from_url(ques, session, browser, entity)
+
+    return {
+        "new_entity": new_entity,
+    }

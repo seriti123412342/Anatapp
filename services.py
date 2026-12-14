@@ -115,6 +115,7 @@ async def extract_data(g: Guide, browser):
             elif data_type == "string":
                 value = str(value).strip()
 
+            value = value * field.get("multiplier", 1)
             result.append({
                 "key": item["key"],
                 "value": value
@@ -176,17 +177,13 @@ async def build_entity_and_history_from_url(
 ):
     url = str(ques.url)
 
-
-
-
-
     await page.goto(
         url,
         wait_until="domcontentloaded",
         timeout=30000
     )
 
-    await page.wait_for_timeout(3000)
+    await page.wait_for_timeout(6000)
 
     html = await page.locator("body").inner_html()
 
@@ -234,15 +231,16 @@ async def build_entity_and_history_from_url(
     
     return entity, guide, history
 
-
+from fastapi import HTTPException
 async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity):
 
     url = str(ques.url)
 
-    context = await browser.new_context()
+    context = browser.contexts[0]
     try:
         page = await context.new_page()
         await page.goto(url)
+        await page.wait_for_timeout(2000)
         html = await page.content()
     finally:
         await context.close()
@@ -253,6 +251,14 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
     result = await ask_ai(create_entity_prompt(html, ques))
 
+    if not result or not result.get("selectors"):
+        raise HTTPException(422, "AI не смог создать селекторы")
+
+    if any(
+        not item.get("selector")
+        for item in result["selectors"]
+    ):
+        raise HTTPException(422, "AI вернул пустой CSS-селектор")
 
     entity_to_update.fields = result["fields"]
 
@@ -265,7 +271,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     await session.refresh(entity_to_update)
     await session.refresh(entity_to_update.guide)
 
-    return entity_to_update, entity_to_update.guide
+    return entity_to_update
 
 
 
@@ -289,11 +295,13 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
     histories = []
     preveious_exists = 0
     result = []
-
+    cycle_count = 0
 
 
 
     for item in entities:
+        cycle_count += 1
+        print(f"Обрабатывание {cycle_count}")
         guide = item.guide
 
         previous = await session.scalar(
@@ -307,6 +315,26 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
 
         data, is_broken = await extract_data(guide, browser)
         
+
+
+        if is_broken:
+            broken_selectors = [
+                s for s in item.guide.selectors
+                if s.get("selector") is not None
+            ]
+            if not broken_selectors:
+                continue
+            print("Упс!Данные для парсера изменились,уже исправляем")
+            ques = Question(
+                text=item.guide.text_in_prompt,
+                url=item.guide.url
+                )
+            new_item, new_guide = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
+            guide = new_guide
+            item = new_item
+            data, is_broken = await extract_data(guide, browser)
+
+
 
         for field in item.fields:
             value = next((x["value"] for x in data if x["key"] == field["key"]), None)
@@ -322,25 +350,6 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
             if is_broken:
                 break
 
-        if is_broken:
-            broken_selectors = [
-                s for s in item.guide.selectors
-                if s.get("selector") is not None
-            ]
-            if not broken_selectors:
-                continue
-            ques = Question(
-                text=item.guide.text_in_prompt,
-                url=item.guide.url
-                )
-            new_item, new_guide = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
-            guide = new_guide
-            item = new_item
-            data, is_broken = await extract_data(guide, browser)
-
-
-
-        for field in item.fields:
             key = field["key"]
 
             new_value = next((x["value"] for x in data if x["key"] == key), None)
@@ -376,6 +385,7 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
                     result.append({
                             "entity_id": item.id,
                             "key": field["key"],
+                            "url": guide.url,
                             "history_value": new_value,
                             "differences": differences,
                             "final": f"Ваши данные изменились на {differences} за последнее обновление"
@@ -395,6 +405,7 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
                         result.append({
                             "entity_id": item.id,
                             "history_value": new_value,
+                            "url": guide.url,
                             "key": field["key"],
                             "differences": differences,
                             "final": f"Ваши данные {differences} Не изменились за последнее обновление "
@@ -417,3 +428,103 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
 
 
 
+async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
+    histories = []
+    no_changed_history = []
+    result = []
+    differences = None
+    entity_result = await session.execute(
+        select(Entity)
+        .options(selectinload(Entity.guide))
+        .where(Entity.id == entity_id)
+    )
+    
+    entity = entity_result.scalar_one_or_none()
+    if entity is None:
+        raise HTTPException(
+        status_code=404,
+        detail="Entity не найдена"
+    )
+
+    previous = await session.scalar(
+        select(EntityData)
+        .where(EntityData.entity_id == entity.id)
+        .order_by(EntityData.created_at.desc())
+        .limit(1)
+        )
+    guide = entity.guide
+
+   
+    data, is_broken = await extract_data(guide, browser)
+ 
+        
+    changed = False
+    history = EntityData(entity_id=entity.id, fields=data)
+
+    for field in entity.fields:
+            key = field["key"]
+
+            new_value = next((x["value"] for x in data if x["key"] == key), None)
+            old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
+
+
+            if old_value != new_value:
+                changed = True
+
+            if previous:    
+                if field["data_type"] in ["float", "int", "integer"]:
+                    if new_value is None or old_value is None:
+                        continue
+
+                    if field["data_type"] == "float":
+                        new_value = float(new_value)
+                        old_value = float(old_value)
+                    else:
+                        new_value = int(new_value)
+                        old_value = int(old_value)
+
+                    
+                    differences = new_value - old_value
+                    if new_value == old_value:
+                        result.append({
+                            "key": field["key"],
+                            "history_value": new_value,
+                            "differences": differences,
+                            "final": "нет изменений"
+                            })
+                    else:
+                        result.append({
+                            "key": field["key"],
+                            "history_value": new_value,
+                            "differences": differences,
+                            "final": f"изменилось на {differences}"
+                            })
+                else:
+                    differences = new_value
+                    if old_value == new_value:
+                        result.append({
+                            "key": field["key"],
+                            "history_value": new_value,
+                            "differences": differences,
+                            "final": "нет изменений"
+                            })
+                    else:
+                        result.append({
+                            "key": field["key"],
+                            "history_value": new_value,
+                            "differences": differences,
+                            "final": f"изменилось на {differences}"
+                            })
+            else:
+                result.append({
+                    "key": field["key"],
+                    "history_value": new_value,
+                    "final": f"Ваша история: {new_value}"
+                    })
+                
+    if changed:
+        histories.append(history)
+    else:
+        no_changed_history.append(history)
+
+    return result, histories, no_changed_history
