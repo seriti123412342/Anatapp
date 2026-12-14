@@ -4,11 +4,13 @@ import re
 from schemas import *
 from db import SessionDep
 from ai.ai_prompts import *
-from playwright.async_api import Browser, async_playwright
+from patchright.async_api import Browser, async_playwright
 from ai.ai import ask_ai
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from urllib.parse import urlparse
+
+
 
 def detect_platform(url: str):
     host = urlparse(url).hostname or ""
@@ -18,70 +20,108 @@ def detect_platform(url: str):
 
     return "generic"
 
-async def extract_data(g: Guide, browser: Browser):
+async def extract_data(g: Guide, browser):
     result = []
     is_broken = False
-    context = await browser.new_context()
+    context = browser.contexts[0]
+    
 
     try:
         page = await context.new_page()
         await page.goto(g.url, wait_until="domcontentloaded", timeout=15000)
+        await page.wait_for_timeout(2000)
 
         for item in g.selectors:
+            if "youtube.com" in page.url:
+                button = page.locator("div.VfPpkd-RLmnJb")
+
+                if await button.count() > 0:
+                    await button.first.click()
+                
             selector = item["selector"]
+           
 
             if not isinstance(selector, str) or not selector.strip():
+                is_broken = True
                 continue
 
             field = next(
-                field for field in g.entity.fields                
-                if field["key"] == item["key"]
+                (field for field in g.entity.fields
+                 if field["key"] == item["key"]),
+                None
             )
 
-            data_type = field["data_type"]
-            
-            element = page.locator(selector)
-            count = await element.count()
-
-            if item["method"] == "exists":
-                value = count > 0
-            elif count != 1:
+            if field is None:
                 is_broken = True
                 continue
-            elif item["method"] == "text":
-                value = await element.inner_text()
+
+            data_type = field["data_type"]
+            element = page.locator(selector)
+
+            try:
+                await element.first.wait_for(state="attached", timeout=10000)
+            except Exception:
+                is_broken = True
+                continue
+
+            count = await element.count()
+
+            if count == 0:
+                is_broken = True
+                continue
+
+            if item["method"] == "text":
+                value = await element.first.inner_text()
+
             elif item["method"] == "attribute":
-                value = await element.get_attribute(item["attribute"])
+                value = await element.first.get_attribute(item["attribute"])
+
+            elif item["method"] == "exists":
+                value = True
+
             else:
-                raise ValueError(f"Неизвестный метод: {item['method']}")
-            
+                raise ValueError(f"Unknown method: {item['method']}")
+
             transform = item.get("transform")
 
             if transform:
                 value = apply_transform(value, transform)
 
-            
-            if data_type == "float":
-                found = re.search(r"\d+[.,]?\d*", str(value))
-                if found:
-                    clean_str = found.group().replace(",", ".")
-                    value = float(clean_str)
+            if value is None:
+                is_broken = True
+                continue
 
+            if data_type in ["float", "int", "integer"]:
+                value = (
+                    str(value)
+                    .replace("\xa0", "")
+                    .replace("\u202f", "")
+                    .replace(" ", "")
+                )
 
-            elif data_type in ["int", "integer"]:
-                found = re.search(r"\d+[.,]?\d*", str(value))
-                if found:
-                    clean_str = found.group().replace(",", ".")
-                    value = int(clean_str)
+                value = value.replace(",", ".")
+
+                found = re.search(r"\d+(?:\.\d+)?", value)
+
+                if not found:
+                    is_broken = True
+                    continue
+
+                if data_type == "float":
+                    value = float(found.group())
+                else:
+                    value = int(float(found.group()))
+
+            elif data_type == "string":
+                value = str(value).strip()
 
             result.append({
                 "key": item["key"],
-                "value": value 
+                "value": value
             })
-            
     finally:
-            await context.close()
-        
+        await page.close()
+
     return result, is_broken
 
 
@@ -128,45 +168,71 @@ def clear_trash_tags(html, trash_tags):
 
 
 
-async def build_entity_and_history_from_url(ques: Question, session: SessionDep, browser: Browser):
-
+async def build_entity_and_history_from_url(
+    ques: Question,
+    session: SessionDep,
+    page,
+    browser
+):
     url = str(ques.url)
 
-    context = await browser.new_context()
-    try:
-        page = await context.new_page()
-        await page.goto(url, wait_until="domcontentloaded", timeout=15000)
-        html = await page.content()
-    finally:
-        await context.close()
 
-    trash_tags = ["script", "style", "svg", "path", "noscript", "iframe", "video", "audio", "canvas", "link", "meta", "head", "footer",]
+
+
+
+    await page.goto(
+        url,
+        wait_until="domcontentloaded",
+        timeout=30000
+    )
+
+    await page.wait_for_timeout(3000)
+
+    html = await page.locator("body").inner_html()
+
+
+    trash_tags = [
+        "script", "style", "svg", "path", "noscript",
+        "iframe", "video", "audio", "canvas",
+        "link", "meta", "head", "footer"
+    ]
+
     html = clear_trash_tags(html, trash_tags)
 
 
-    result = await ask_ai(create_entity_prompt(html, ques))
+    result = await ask_ai(
+        create_entity_prompt(html, ques)
+    )
 
-    
     entity = Entity(fields=result["fields"], user_id=4)
-    guide = Guide(selectors=result["selectors"], entity=entity, url=str(ques.url), text_in_prompt=ques.text)
+
+    guide = Guide(
+        selectors=result["selectors"],
+        entity=entity,
+        url=url,
+        text_in_prompt=ques.text
+    )
+
     session.add(entity)
     session.add(guide)
+
     await session.flush()
 
     data, is_broken = await extract_data(guide, browser)
+
+    history = EntityData(
+        entity_id=entity.id,
+        fields=data
+    )
+
+    session.add(history)
+
     await session.commit()
 
-    history = EntityData(entity_id=entity.id, fields=data)
-    session.add(history)
-    await session.commit()
     await session.refresh(entity)
     await session.refresh(guide)
-
     
     return entity, guide, history
-
-
-
 
 
 async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity):
@@ -211,7 +277,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
 
 
-async def update_histories(session: SessionDep, user: IntegerFieldSchema, browser: Browser):
+async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, browser):
     e_d = await session.execute(
     select(Entity)
     .options(selectinload(Entity.guide))
@@ -225,7 +291,8 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
     result = []
 
 
-        
+
+
     for item in entities:
         guide = item.guide
 
@@ -237,7 +304,7 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
         )
 
         differences = 0
- 
+
         data, is_broken = await extract_data(guide, browser)
         
 
@@ -256,12 +323,10 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
                 break
 
         if is_broken:
-            
             broken_selectors = [
                 s for s in item.guide.selectors
                 if s.get("selector") is not None
             ]
-
             if not broken_selectors:
                 continue
             ques = Question(
@@ -274,22 +339,27 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
             data, is_broken = await extract_data(guide, browser)
 
 
-        history = EntityData(entity_id=item.id, fields=data)
 
-        histories.append(history)
+        for field in item.fields:
+            key = field["key"]
 
-        if previous:
-            preveious_exists += 1
-            for field in item.fields:
-                key = field["key"]
+            new_value = next((x["value"] for x in data if x["key"] == key), None)
+            old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
+
+            history = EntityData(entity_id=item.id, fields=data)
+            if old_value == None:
+                old_value = new_value
+            if previous:
+                preveious_exists += 1
+
 
                 if field["data_type"] in ["float", "int", "integer"]:
                     
-                    new_value = next((x["value"] for x in data if x["key"] == key), None)
-                    old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
+
                     
                     if new_value is None or old_value is None:
                         continue
+
                     
                     if data_type == "float":
                         new_value = float(new_value)
@@ -297,28 +367,34 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
                     else:
                         new_value = int(new_value)
                         old_value = int(old_value)
-                    
+
+                    if new_value != old_value:
+                        histories.append(history)
+
                     differences = new_value - old_value
                     
                     result.append({
                             "entity_id": item.id,
                             "key": field["key"],
+                            "history_value": new_value,
                             "differences": differences,
                             "final": f"Ваши данные изменились на {differences} за последнее обновление"
                             })
                 
                 elif field["data_type"] in ["string", "str"]:
-                    old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
-                    new_value = next((x["value"] for x in data if x["key"] == key), None)
                     
                     if new_value is None or old_value is None:
-                        
                         continue
+
+                    if new_value != old_value:
+                        history = EntityData(entity_id=item.id, fields=data)
+                        histories.append(history)
 
                     differences = new_value
                     if old_value == new_value:
                         result.append({
                             "entity_id": item.id,
+                            "history_value": new_value,
                             "key": field["key"],
                             "differences": differences,
                             "final": f"Ваши данные {differences} Не изменились за последнее обновление "
@@ -326,11 +402,15 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, browse
                     else:
                         result.append({
                                 "entity_id": item.id,
+                                "history_value": new_value,
                                 "key": field["key"],
                                 "differences": differences,
                                 "final": f"Ваши данные из:{old_value} стали:{differences} за последнее обновление"
                                 })
                         
+
+            else:
+                histories.append(history)
 
     return result, histories, preveious_exists
 

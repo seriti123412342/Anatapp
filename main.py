@@ -5,25 +5,35 @@ import asyncio
 import sys
 
 if sys.platform == "win32":
-    asyncio.set_event_loop(asyncio.ProactorEventLoop())
+    asyncio.set_event_loop_policy(
+        asyncio.WindowsProactorEventLoopPolicy()
+    )
+
 
 import uvicorn
 import endpoints
 from db import setup_database
 from contextlib import asynccontextmanager
-from playwright.async_api import async_playwright
+from patchright.async_api import async_playwright
+
+from seleniumbase import sb_cdp
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await setup_database()
+    sb = await asyncio.to_thread(
+    lambda: sb_cdp.Chrome(headless=True)
+)
+    app.state.sb = sb
+    app.state.endpoint_url = sb.get_endpoint_url()
 
-    playwright = await async_playwright().start()
-    app.state.browser = await playwright.chromium.launch()
+    try:
+        yield
+    finally:
+        await asyncio.to_thread(sb.quit)
 
-    yield
 
-    await app.state.browser.close()
-    await playwright.stop()
+
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(endpoints.router)

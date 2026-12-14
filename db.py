@@ -4,7 +4,11 @@ from fastapi import Depends
 from config import settings
 from typing import Annotated
 
-async_engine = create_async_engine(settings.DATABASE_URL_asyncpg, echo=True, pool_size=5, max_overflow=10)
+async_engine = create_async_engine(
+    settings.DATABASE_URL_asyncpg, 
+    echo=True, pool_size=5,
+    max_overflow=10,
+    pool_pre_ping=True)
 
 new_session = async_sessionmaker(async_engine, expire_on_commit=False)
 
