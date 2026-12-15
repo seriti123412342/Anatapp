@@ -244,10 +244,10 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     wait_until="domcontentloaded",
     timeout=30000
 )
-        await page.wait_for_timeout(2000)
+        await page.wait_for_timeout(6000)
         html = await page.content()
     finally:
-        await context.close()
+        await page.close()
 
     trash_tags = ["script", "style", "svg", "path", "noscript", "iframe", "video", "audio", "canvas", "link", "meta", "head", "footer",]
     html = clear_trash_tags(html, trash_tags)

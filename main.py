@@ -21,16 +21,7 @@ from seleniumbase import sb_cdp
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    sb = await asyncio.to_thread(
-    lambda: sb_cdp.Chrome(headless=True)
-)
-    app.state.sb = sb
-    app.state.endpoint_url = sb.get_endpoint_url()
-
-    try:
-        yield
-    finally:
-        await asyncio.to_thread(sb.quit)
+    yield
 
 
 

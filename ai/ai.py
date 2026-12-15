@@ -19,7 +19,7 @@ async def check_models():
 
 async def ask_ai(question: str):
     response = await client.chat.completions.create(
-        model="gemini-4-carbon",
+        model="claude-sonnet-5",
         messages=[
             {"role": "user", "content": question}
         ],

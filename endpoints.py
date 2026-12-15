@@ -17,7 +17,10 @@ from patchright.async_api import Browser, async_playwright
 from ai.ai_prompts import *
 from services import *
 import time
+from seleniumbase import sb_cdp
 
+sb = sb_cdp.Chrome()
+endpoint_url = sb.get_endpoint_url()
 
 import httpx
 from bs4 import BeautifulSoup
@@ -29,10 +32,9 @@ import re
 @router.post("/create_entity")
 async def create_entity(ques: Question, session: SessionDep, request: Request):
     async with async_playwright() as p:
-        endpoint_url = request.app.state.endpoint_url
-
         browser = await p.chromium.connect_over_cdp(endpoint_url)
-        page = browser.contexts[0].pages[0]
+        context = browser.contexts[0]
+        page = await context.new_page()
 
         entity, guide, history = await build_entity_and_history_from_url(ques, session, page, browser)
     return {
@@ -46,7 +48,6 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
 @router.post("/update_histories")
 async def update_history(session: SessionDep, user: IntegerFieldSchema, request: Request):
     async with async_playwright() as p:
-        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
         page = browser.contexts[0].pages[0]
 
@@ -62,12 +63,23 @@ async def update_history(session: SessionDep, user: IntegerFieldSchema, request:
     
 
 @router.post("/update_one_history/{entity_id}")
-async def update_one_history(session: SessionDep, entity_id: int, request: Request):
+async def update_one_history(
+    session: SessionDep,
+    entity_id: int,
+    request: Request
+):
     async with async_playwright() as p:
-        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
 
-        result, histories, no_changed_history = await update_one_history_serv(session, entity_id, browser)
+        context = browser.contexts[0]
+        page = await context.new_page()
+
+        try:
+            result, histories, no_changed_history = await update_one_history_serv(
+                session, entity_id, browser
+            )
+        finally:
+            await page.close()
 
     session.add_all(histories)
     await session.commit()
@@ -76,8 +88,7 @@ async def update_one_history(session: SessionDep, entity_id: int, request: Reque
         "histories": histories,
         "no_changed_history": no_changed_history,
         "result": result,
-        }
-
+    }
 
 
 @router.post("/update_entity/{entity_id}")
@@ -99,8 +110,8 @@ async def update_entity(session: SessionDep, entity_id: int, request: Request):
         )
     
     async with async_playwright() as p:
-        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
+        page = browser.contexts[0].pages[0]
         new_entity = await update_entity_from_url(ques, session, browser, entity)
 
     return {
