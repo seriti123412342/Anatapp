@@ -239,7 +239,11 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     context = browser.contexts[0]
     try:
         page = await context.new_page()
-        await page.goto(url)
+        await page.goto(
+    url,
+    wait_until="domcontentloaded",
+    timeout=30000
+)
         await page.wait_for_timeout(2000)
         html = await page.content()
     finally:
@@ -277,7 +281,20 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
 
 
+import asyncio
 
+async def extract_all(entities, browser, limit=5):
+    sem = asyncio.Semaphore(limit)          # не больше 5 вкладок одновременно
+
+    async def one(item):
+        async with sem:
+            try:
+                return await extract_data(item.guide, browser)
+            except Exception as e:
+                print(f"Ошибка entity {item.id}: {e}")
+                return [], True             # как «сломанный» Guide
+
+    return await asyncio.gather(*(one(item) for item in entities))
 
 
 
@@ -295,13 +312,14 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
     histories = []
     preveious_exists = 0
     result = []
-    cycle_count = 0
 
 
 
-    for item in entities:
-        cycle_count += 1
-        print(f"Обрабатывание {cycle_count}")
+    extracted = await extract_all(entities, browser)    # все вкладки открываются сразу
+
+    for item, (data, is_broken) in zip(entities, extracted):
+        
+        print(f"Обрабатывание {item.id}")
         guide = item.guide
 
         previous = await session.scalar(
@@ -313,7 +331,7 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
 
         differences = 0
 
-        data, is_broken = await extract_data(guide, browser)
+       
         
 
 
@@ -329,7 +347,8 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
                 text=item.guide.text_in_prompt,
                 url=item.guide.url
                 )
-            new_item, new_guide = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
+            new_item = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
+            new_guide = new_item.guide
             guide = new_guide
             item = new_item
             data, is_broken = await extract_data(guide, browser)
@@ -462,66 +481,60 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
     history = EntityData(entity_id=entity.id, fields=data)
 
     for field in entity.fields:
-            key = field["key"]
+        key = field["key"]
 
-            new_value = next((x["value"] for x in data if x["key"] == key), None)
-            old_value = next((x["value"] for x in previous.fields if x["key"] == key), None)
+        new_value = next(
+            (x["value"] for x in data if x["key"] == key),
+            None
+        )
 
+        if previous:
+            old_value = next(
+                (x["value"] for x in previous.fields if x["key"] == key),
+                None
+            )
 
             if old_value != new_value:
                 changed = True
 
-            if previous:    
-                if field["data_type"] in ["float", "int", "integer"]:
-                    if new_value is None or old_value is None:
-                        continue
+            if new_value is None or old_value is None:
+                continue
 
-                    if field["data_type"] == "float":
-                        new_value = float(new_value)
-                        old_value = float(old_value)
-                    else:
-                        new_value = int(new_value)
-                        old_value = int(old_value)
-
-                    
-                    differences = new_value - old_value
-                    if new_value == old_value:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": "нет изменений"
-                            })
-                    else:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": f"изменилось на {differences}"
-                            })
+            if field["data_type"] in ["float", "int", "integer"]:
+                if field["data_type"] == "float":
+                    new_value = float(new_value)
+                    old_value = float(old_value)
                 else:
-                    differences = new_value
-                    if old_value == new_value:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": "нет изменений"
-                            })
-                    else:
-                        result.append({
-                            "key": field["key"],
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": f"изменилось на {differences}"
-                            })
+                    new_value = int(new_value)
+                    old_value = int(old_value)
+
+                differences = new_value - old_value
+
+            else:
+                differences = new_value
+
+            if new_value == old_value:
+                result.append({
+                    "key": key,
+                    "history_value": new_value,
+                    "differences": differences,
+                    "final": "нет изменений"
+                })
             else:
                 result.append({
-                    "key": field["key"],
+                    "key": key,
                     "history_value": new_value,
-                    "final": f"Ваша история: {new_value}"
-                    })
-                
+                    "differences": differences,
+                    "final": f"изменилось на {differences}"
+                })
+
+        else:
+            result.append({
+                "key": key,
+                "history_value": new_value,
+                "final": f"Ваша история: {new_value}"
+            })
+
     if changed:
         histories.append(history)
     else:

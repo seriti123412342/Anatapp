@@ -6,7 +6,7 @@ import os
 api_key = os.getenv("AI_API_KEY")
 
 client = AsyncOpenAI(
-    base_url="https://shupp.ru/v1",
+    base_url="https://api.target-app.shop/v1",
     api_key=api_key,
     timeout=90.0,
     max_retries=2
@@ -19,7 +19,7 @@ async def check_models():
 
 async def ask_ai(question: str):
     response = await client.chat.completions.create(
-        model="gpt-luna-6",
+        model="gemini-4-carbon",
         messages=[
             {"role": "user", "content": question}
         ],
