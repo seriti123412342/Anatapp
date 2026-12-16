@@ -273,9 +273,9 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
         if not result or not result.get("selectors"):
             entity_to_update.guide.selectors = [
         {{
-            "key": "error problem",
+            "key": "tech problem",
             "selector": "Ии не смог вернуть селектор,проверьте состояние интрнета или впн",
-            "method": "text",
+            "method": "techerror",
             "transform": None
         }}
     ]
@@ -295,7 +295,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
 import asyncio
 
-async def extract_all(entities, browser, limit=5):
+async def extract_all(entities, browser, limit=1):
     sem = asyncio.Semaphore(limit)          # не больше 5 вкладок одновременно
 
     async def one(item):
@@ -334,7 +334,10 @@ async def update_histories(session: SessionDep, page, browser ):
         
         print(f"Обрабатывание {item.id}")
         guide = item.guide
-
+        if guide.selectors["method"] == 'techerror':
+            problem_entities.append(item.id)
+            continue
+            
         previous = await session.scalar(
         select(EntityData)
         .where(EntityData.entity_id == item.id)
@@ -364,8 +367,6 @@ async def update_histories(session: SessionDep, page, browser ):
                 if isinstance(s, dict)
                 and (
                     s.get("selector") is not None
-                    or s.get("json_path") is not None
-                    or s.get("url_contains") is not None
                 )
             ]
 
