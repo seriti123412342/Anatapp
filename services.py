@@ -173,7 +173,8 @@ async def build_entity_and_history_from_url(
     ques: Question,
     session: SessionDep,
     page,
-    browser
+    browser,
+
 ):
     url = str(ques.url)
 
@@ -191,7 +192,7 @@ async def build_entity_and_history_from_url(
     trash_tags = [
         "script", "style", "svg", "path", "noscript",
         "iframe", "video", "audio", "canvas",
-        "link", "meta", "head", "footer"
+        "link", "footer"
     ]
 
     html = clear_trash_tags(html, trash_tags)
@@ -201,7 +202,7 @@ async def build_entity_and_history_from_url(
         create_entity_prompt(html, ques)
     )
 
-    entity = Entity(fields=result["fields"], user_id=4)
+    entity = Entity(fields=result["fields"])
 
     guide = Guide(
         selectors=result["selectors"],
@@ -232,7 +233,7 @@ async def build_entity_and_history_from_url(
     return entity, guide, history
 
 from fastapi import HTTPException
-async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity):
+async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity, cangetnull: bool):
 
     url = str(ques.url)
 
@@ -249,23 +250,23 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     finally:
         await page.close()
 
-    trash_tags = ["script", "style", "svg", "path", "noscript", "iframe", "video", "audio", "canvas", "link", "meta", "head", "footer",]
+    trash_tags = ["script", "style", "svg", "path", "noscript", "iframe", "video", "audio", "canvas", "link", "footer",]
     html = clear_trash_tags(html, trash_tags)
 
 
     result = await ask_ai(create_entity_prompt(html, ques))
 
-    if not result or not result.get("selectors"):
-        raise HTTPException(422, "AI не смог создать селекторы")
 
-    if any(
-        not item.get("selector")
-        for item in result["selectors"]
-    ):
-        raise HTTPException(422, "AI вернул пустой CSS-селектор")
 
     entity_to_update.fields = result["fields"]
 
+
+
+    if cangetnull is False:
+            if not result or not result.get("selectors"):
+                raise HTTPException(422, "AI не смог создать селекторы")
+
+            
     entity_to_update.guide.selectors = result["selectors"]
     entity_to_update.guide.url = str(ques.url)
     entity_to_update.guide.text_in_prompt = ques.text
@@ -300,13 +301,13 @@ async def extract_all(entities, browser, limit=5):
 
 
 
-async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, browser):
-    e_d = await session.execute(
+async def update_histories(session: SessionDep, page, browser ):
+    e_d = await session.scalars(
     select(Entity)
     .options(selectinload(Entity.guide))
-    .where(Entity.user_id == user.data)
-)
-    entities = e_d.scalars().all()
+    )
+
+    entities = e_d.all()
 
 
     histories = []
@@ -336,21 +337,46 @@ async def update_histories(session: SessionDep, user: IntegerFieldSchema, page, 
 
 
         if is_broken:
+            selectors = item.guide.selectors or []
+
+            if isinstance(selectors, dict):
+                selectors = [
+                    {"key": key, **value}
+                    for key, value in selectors.items()
+                    if isinstance(value, dict)
+                ]
+
             broken_selectors = [
-                s for s in item.guide.selectors
-                if s.get("selector") is not None
+                s for s in selectors
+                if isinstance(s, dict)
+                and (
+                    s.get("selector") is not None
+                    or s.get("json_path") is not None
+                    or s.get("url_contains") is not None
+                )
             ]
+
             if not broken_selectors:
                 continue
-            print("Упс!Данные для парсера изменились,уже исправляем")
+
+            print("Упс! Данные для парсера изменились, уже исправляем")
+
             ques = Question(
                 text=item.guide.text_in_prompt,
                 url=item.guide.url
-                )
-            new_item = await update_entity_from_url(ques=ques, session=session, browser=browser, entity_to_update=item)
-            new_guide = new_item.guide
-            guide = new_guide
+            )
+
+            new_item = await update_entity_from_url(
+                ques=ques,
+                session=session,
+                browser=browser,
+                entity_to_update=item,
+                cangetnull=True
+            )
+
+            guide = new_item.guide
             item = new_item
+
             data, is_broken = await extract_data(guide, browser)
 
 

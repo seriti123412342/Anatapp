@@ -1,9 +1,8 @@
 from fastapi import FastAPI, HTTPException, Response, Depends
 import test
 import asyncio
-
+from authx import AuthX, AuthXConfig
 import sys
-
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(
         asyncio.WindowsProactorEventLoopPolicy()
@@ -27,6 +26,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+
 app.include_router(endpoints.router)
 app.include_router(test.router)
 

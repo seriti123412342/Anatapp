@@ -3,7 +3,7 @@ from unittest import result
 from fastapi import FastAPI, HTTPException, APIRouter, Depends, Request
 from ai.ai import *
 import uvicorn
-from schemas import BookSchema, IntegerFieldSchema, Question
+from schemas import BookSchema, Question
 from datetime import timezone, datetime
 from db import setup_database, SessionDep, BrowserDep
 router = APIRouter()
@@ -18,6 +18,7 @@ from ai.ai_prompts import *
 from services import *
 import time
 from seleniumbase import sb_cdp
+
 
 sb = sb_cdp.Chrome()
 endpoint_url = sb.get_endpoint_url()
@@ -37,6 +38,7 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
         page = await context.new_page()
 
         entity, guide, history = await build_entity_and_history_from_url(ques, session, page, browser)
+        await browser.close()
     return {
             "entity": entity,
             "guide": guide, 
@@ -46,12 +48,14 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
 
 
 @router.post("/update_histories")
-async def update_history(session: SessionDep, user: IntegerFieldSchema, request: Request):
+async def update_history(session: SessionDep, request: Request):
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
         page = browser.contexts[0].pages[0]
 
-        result, histories, preveious_exists = await update_histories(session, user, page, browser)
+        result, histories, preveious_exists = await update_histories(session, page, browser)
+        await browser.close()
+
     session.add_all(histories)
     await session.commit()
 
@@ -80,6 +84,7 @@ async def update_one_history(
             )
         finally:
             await page.close()
+        await browser.close()
 
     session.add_all(histories)
     await session.commit()
@@ -112,7 +117,8 @@ async def update_entity(session: SessionDep, entity_id: int, request: Request):
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
         page = browser.contexts[0].pages[0]
-        new_entity = await update_entity_from_url(ques, session, browser, entity)
+        new_entity = await update_entity_from_url(ques, session, browser, entity, False)
+        await browser.close()
 
     return {
         "new_entity": new_entity,

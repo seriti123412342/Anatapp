@@ -7,8 +7,6 @@ class Question(BaseModel):
 
 
 
-class IntegerFieldSchema(BaseModel):
-    data: int
 
 
 class FieldSchema(BaseModel):
@@ -29,9 +27,3 @@ class BookSchema(BaseModel):
     title: str
 
 
-class UserSchema(BaseModel):
-    hashed_password: str
-    username: str
-    email: str
-    is_active: bool
-    age: int

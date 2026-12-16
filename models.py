@@ -1,7 +1,7 @@
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from datetime import datetime, timezone
-from pwdlib import PasswordHash
+
 from sqlalchemy import ForeignKey, Table, Column, CheckConstraint, String, JSON
 from sqlalchemy import DateTime
 class Base(DeclarativeBase):
@@ -29,22 +29,6 @@ def ManyToMany(firstmodel, secondmodel):
     return relationship(secondary=first_second)
 
 
-
-
-password_hash = PasswordHash.recommended()
-
- 
-class UserModel(Base):
-    __tablename__ = "users"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(unique=True, index=True)
-    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
-    email: Mapped[str | None] = mapped_column(unique=True, index=True, nullable=True)
-    full_name: Mapped[str | None] = mapped_column(nullable=True)
-    is_active: Mapped[bool] = mapped_column(default=True)
-    age: Mapped[int] = mapped_column()
-
 class Entity(Base):
     __tablename__ = "entity"
 
@@ -52,7 +36,7 @@ class Entity(Base):
     fields: Mapped[list[dict]] = mapped_column(JSON)
     history: Mapped[list["EntityData"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
     guide: Mapped["Guide"] = relationship(back_populates="entity", cascade="all, delete-orphan")
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    
 
 class Guide(Base):
     __tablename__ = "guide"
@@ -71,7 +55,7 @@ class EntityData(Base):
 
     entity_id: Mapped[int] = mapped_column(ForeignKey("entity.id", ondelete="CASCADE"))
     fields: Mapped[list[dict]] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+  
     entity: Mapped["Entity"] = relationship(back_populates="history")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc)
