@@ -265,9 +265,20 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     if cangetnull is False:
             if not result or not result.get("selectors"):
                 raise HTTPException(422, "AI не смог создать селекторы")
+    
 
             
     entity_to_update.guide.selectors = result["selectors"]
+    if cangetnull:
+        if not result or not result.get("selectors"):
+            entity_to_update.guide.selectors = [
+        {{
+            "key": "error problem",
+            "selector": "Ии не смог вернуть селектор,проверьте состояние интрнета или впн",
+            "method": "text",
+            "transform": None
+        }}
+    ]
     entity_to_update.guide.url = str(ques.url)
     entity_to_update.guide.text_in_prompt = ques.text
 
@@ -305,10 +316,11 @@ async def update_histories(session: SessionDep, page, browser ):
     e_d = await session.scalars(
     select(Entity)
     .options(selectinload(Entity.guide))
+    .order_by(Entity.id.asc())
     )
 
     entities = e_d.all()
-
+    problem_entities = []
 
     histories = []
     preveious_exists = 0
@@ -337,6 +349,7 @@ async def update_histories(session: SessionDep, page, browser ):
 
 
         if is_broken:
+            problem_entities.append(item.id)
             selectors = item.guide.selectors or []
 
             if isinstance(selectors, dict):
@@ -358,7 +371,7 @@ async def update_histories(session: SessionDep, page, browser ):
 
             if not broken_selectors:
                 continue
-
+            
             print("Упс! Данные для парсера изменились, уже исправляем")
 
             ques = Question(
@@ -468,7 +481,7 @@ async def update_histories(session: SessionDep, page, browser ):
             else:
                 histories.append(history)
 
-    return result, histories, preveious_exists
+    return result, histories, preveious_exists, problem_entities
 
 
 

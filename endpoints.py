@@ -53,7 +53,7 @@ async def update_history(session: SessionDep, request: Request):
         browser = await p.chromium.connect_over_cdp(endpoint_url)
         page = browser.contexts[0].pages[0]
 
-        result, histories, preveious_exists = await update_histories(session, page, browser)
+        result, histories, preveious_exists, problem_entities = await update_histories(session, page, browser)
         await browser.close()
 
     session.add_all(histories)
@@ -61,9 +61,10 @@ async def update_history(session: SessionDep, request: Request):
 
     if preveious_exists > 0:        
         return {"result": result,
-                "histories": histories,}
+                "histories": histories,
+                 "problem_entities": problem_entities}
     
-    return {"histories": histories}
+    return {"histories": histories, "problem_entities": problem_entities}
     
 
 @router.post("/update_one_history/{entity_id}")
