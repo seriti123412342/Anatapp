@@ -123,3 +123,26 @@ async def update_entity(session: SessionDep, entity_id: int, request: Request):
     return {
         "new_entity": new_entity,
     }
+
+@router.get("/get_entity/{entity_id}")
+async def get_one_entity(entity_id: int, session: SessionDep):
+    entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
+
+    return {
+        "entity": entity,
+    }
+
+@router.get("/get_entity")
+async def get_entities(session: SessionDep):
+    entities = await session.scalars(
+        select(Entity)
+        .options(
+            selectinload(Entity.guide),
+            
+        )
+        .order_by(Entity.id.asc())
+    )
+
+    return {
+        "entities": entities.all()
+    }
