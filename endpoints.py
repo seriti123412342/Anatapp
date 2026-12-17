@@ -147,3 +147,8 @@ async def get_entities(session: SessionDep):
     return {
         "entities": entities.all()
     }
+
+
+@router.post("/fixed_ip_problems_entity")
+async def fixed_entity(session: SessionDep, limit: LimitSchema):
+    pass

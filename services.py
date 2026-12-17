@@ -234,7 +234,6 @@ async def build_entity_and_history_from_url(
 
 from fastapi import HTTPException
 async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity, cangetnull: bool):
-
     url = str(ques.url)
 
     context = browser.contexts[0]
@@ -269,16 +268,9 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
             
     entity_to_update.guide.selectors = result["selectors"]
-    if cangetnull:
-        if not result or not result.get("selectors"):
-            entity_to_update.guide.selectors = [
-        {{
-            "key": "tech problem",
-            "selector": "Ии не смог вернуть селектор,проверьте состояние интрнета или впн",
-            "method": "techerror",
-            "transform": None
-        }}
-    ]
+
+
+    
     entity_to_update.guide.url = str(ques.url)
     entity_to_update.guide.text_in_prompt = ques.text
 
@@ -328,7 +320,7 @@ async def update_histories(session: SessionDep, page, browser ):
 
 
 
-    extracted = await extract_all(entities, browser)    # все вкладки открываются сразу
+    extracted = await extract_all(entities, browser, 5)
 
     for item, (data, is_broken) in zip(entities, extracted):
         
@@ -349,52 +341,69 @@ async def update_histories(session: SessionDep, page, browser ):
        
         
 
+        for field in item.fields:
+            if is_broken:
+                selectors = guide.selectors or []
 
-        if is_broken:
-            selectors = guide.selectors or []
+                if isinstance(selectors, dict):
+                    selectors = [
+                        {"key": key, **value}
+                        for key, value in selectors.items()
+                        if isinstance(value, dict)
+                    ]
 
-            if isinstance(selectors, dict):
-                selectors = [
-                    {"key": key, **value}
-                    for key, value in selectors.items()
-                    if isinstance(value, dict)
+                if any(s.get("method") == "techerror" for s in selectors):
+                    problem_entities.append(item.id)
+                    continue
+
+                selector = next(
+                    (s for s in selectors if s.get("key") == field["key"]),
+                    None
+                )
+
+
+                if selector and selector.get("method") == "not_in_stock":
+                    result.append({
+                        "entity_id": item.id,
+                        "key": field["key"],
+                        "url": guide.url,
+                        "history_value": None,
+                        "differences": None,
+                        "final": f"Внимание! Данные для поля «{field['key']}» указывают на отсутствие товара в наличии. Рекомендуем проверить страницу позже."
+                    })
+                    continue
+
+                broken_selectors = [
+                    s for s in selectors
+                    if s.get("selector") is None
                 ]
 
-            if any(s.get("method") == "techerror" for s in selectors):
-                problem_entities.append(item.id)
-                continue
+                if not broken_selectors:
+                    continue
 
-            broken_selectors = [
-                s for s in selectors
-                if s.get("selector") is not None
-            ]
+                print("Упс! Данные для парсера изменились, уже исправляем")
 
-            if not broken_selectors:
-                continue
+                ques = Question(
+                    text=guide.text_in_prompt,
+                    url=guide.url
+                )
 
-            print("Упс! Данные для парсера изменились, уже исправляем")
+                new_item = await update_entity_from_url(
+                    ques=ques,
+                    session=session,
+                    browser=browser,
+                    entity_to_update=item,
+                    cangetnull=True
+                )
 
-            ques = Question(
-                text=guide.text_in_prompt,
-                url=guide.url
-            )
+                guide = new_item.guide
+                item = new_item
 
-            new_item = await update_entity_from_url(
-                ques=ques,
-                session=session,
-                browser=browser,
-                entity_to_update=item,
-                cangetnull=True
-            )
-
-            guide = new_item.guide
-            item = new_item
-
-            data, is_broken = await extract_data(guide, browser)
+                data, is_broken = await extract_data(guide, browser)
 
 
 
-        for field in item.fields:
+        
             value = next((x["value"] for x in data if x["key"] == field["key"]), None)
             if value is None:
                 continue   
@@ -556,6 +565,7 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
                 result.append({
                     "key": key,
                     "history_value": new_value,
+                    "old_value": old_value,
                     "differences": differences,
                     "final": "нет изменений"
                 })
@@ -563,6 +573,7 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
                 result.append({
                     "key": key,
                     "history_value": new_value,
+                    "old_value": old_value,
                     "differences": differences,
                     "final": f"изменилось на {differences}"
                 })
