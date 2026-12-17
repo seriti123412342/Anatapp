@@ -295,7 +295,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
 import asyncio
 
-async def extract_all(entities, browser, limit=1):
+async def extract_all(entities, browser, limit=5):
     sem = asyncio.Semaphore(limit)          # не больше 5 вкладок одновременно
 
     async def one(item):
@@ -334,9 +334,8 @@ async def update_histories(session: SessionDep, page, browser ):
         
         print(f"Обрабатывание {item.id}")
         guide = item.guide
-        if guide.selectors["method"] == 'techerror':
-            problem_entities.append(item.id)
-            continue
+
+
             
         previous = await session.scalar(
         select(EntityData)
@@ -352,8 +351,7 @@ async def update_histories(session: SessionDep, page, browser ):
 
 
         if is_broken:
-            problem_entities.append(item.id)
-            selectors = item.guide.selectors or []
+            selectors = guide.selectors or []
 
             if isinstance(selectors, dict):
                 selectors = [
@@ -362,22 +360,23 @@ async def update_histories(session: SessionDep, page, browser ):
                     if isinstance(value, dict)
                 ]
 
+            if any(s.get("method") == "techerror" for s in selectors):
+                problem_entities.append(item.id)
+                continue
+
             broken_selectors = [
                 s for s in selectors
-                if isinstance(s, dict)
-                and (
-                    s.get("selector") is not None
-                )
+                if s.get("selector") is not None
             ]
 
             if not broken_selectors:
                 continue
-            
+
             print("Упс! Данные для парсера изменились, уже исправляем")
 
             ques = Question(
-                text=item.guide.text_in_prompt,
-                url=item.guide.url
+                text=guide.text_in_prompt,
+                url=guide.url
             )
 
             new_item = await update_entity_from_url(
