@@ -152,3 +152,16 @@ async def get_entities(session: SessionDep):
 @router.post("/fixed_ip_problems_entity")
 async def fixed_entity(session: SessionDep, limit: LimitSchema):
     pass
+
+@router.delete("/delete_entity")
+async def delete_entity(ent_id: EntityIdSchema, session: SessionDep):
+    entity = await session.scalar(select(Entity).where(Entity.id == ent_id.id))
+    if not entity:
+        raise HTTPException(status_code=404, detail="Entity не найдена")
+    await session.delete(entity)
+    await session.commit()
+
+    return {
+        "status": "ok",
+        "final": f"Entity {ent_id} успешно удалена"
+    }
