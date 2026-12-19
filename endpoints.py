@@ -2,23 +2,26 @@ from unittest import result
 
 from fastapi import FastAPI, HTTPException, APIRouter, Depends, Request
 from ai.ai import *
-import uvicorn
-from schemas import BookSchema, Question
-from datetime import timezone, datetime
+
+from schemas import  Question
+
 from db import setup_database, SessionDep, BrowserDep
 router = APIRouter()
 from sqlalchemy import select
 from typing import List
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-import requests
+
 from models import *
 from patchright.async_api import Browser, async_playwright
 from ai.ai_prompts import *
 from services import *
 import time
 from seleniumbase import sb_cdp
+from urllib.parse import urlparse
 
+def get_domain(url):
+    return urlparse(url).hostname
 
 sb = sb_cdp.Chrome()
 endpoint_url = sb.get_endpoint_url()
@@ -37,6 +40,7 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
         context = browser.contexts[0]
         page = await context.new_page()
 
+        #Пожалуйста, пишите хоть немного подробный промт что вы хотите, если вы хотите, например цену за месяц,а не целиком сразу, пишите "отслеживай цену за месяц"
         entity, guide, history = await build_entity_and_history_from_url(ques, session, page, browser)
         await browser.close()
     return {
@@ -68,11 +72,7 @@ async def update_history(session: SessionDep, request: Request):
     
 
 @router.post("/update_one_history/{entity_id}")
-async def update_one_history(
-    session: SessionDep,
-    entity_id: int,
-    request: Request
-):
+async def update_one_history(session: SessionDep, entity_id: int):
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
 
@@ -80,9 +80,7 @@ async def update_one_history(
         page = await context.new_page()
 
         try:
-            result, histories, no_changed_history = await update_one_history_serv(
-                session, entity_id, browser
-            )
+            result, histories, no_changed_history = await update_one_history_serv(session, entity_id, browser)
         finally:
             await page.close()
         await browser.close()
@@ -98,11 +96,9 @@ async def update_one_history(
 
 
 @router.post("/update_entity/{entity_id}")
-async def update_entity(session: SessionDep, entity_id: int, request: Request):
-    entity = await session.scalar(
-    select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id)
-    )
-
+async def update_entity(session: SessionDep, entity_id: int):
+    entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
+    
     
     if entity is None:
         raise HTTPException(status_code=404, detail="Entity не найдена")
@@ -110,10 +106,7 @@ async def update_entity(session: SessionDep, entity_id: int, request: Request):
     if entity.guide is None:
         raise HTTPException(status_code=404, detail="Guide не найден")
 
-    ques = Question(
-        text=entity.guide.text_in_prompt,
-        url=entity.guide.url
-        )
+    ques = Question(text=entity.guide.text_in_prompt, url=entity.guide.url)
     
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
@@ -125,6 +118,7 @@ async def update_entity(session: SessionDep, entity_id: int, request: Request):
         "new_entity": new_entity,
     }
 
+
 @router.get("/get_entity/{entity_id}")
 async def get_one_entity(entity_id: int, session: SessionDep):
     entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
@@ -132,6 +126,8 @@ async def get_one_entity(entity_id: int, session: SessionDep):
     return {
         "entity": entity,
     }
+
+
 
 @router.get("/get_entity")
 async def get_entities(session: SessionDep):
@@ -148,10 +144,59 @@ async def get_entities(session: SessionDep):
         "entities": entities.all()
     }
 
+from sqlalchemy import cast
+from sqlalchemy.dialects.postgresql import JSONB
+
+
 
 @router.post("/fixed_ip_problems_entity")
 async def fixed_entity(session: SessionDep, limit: LimitSchema):
-    pass
+    histories = []
+    all_items = []
+    blocked_domain = []
+
+    query = (select(Entity).join(Entity.guide).where(cast(Guide.selectors, JSONB).contains([{"method": "techerror"}])).options(selectinload(Entity.guide)))
+
+    result = await session.execute(query)
+    entities = result.scalars().all()
+
+    async with async_playwright() as p:
+        browser = await p.chromium.connect_over_cdp(endpoint_url)
+        for item in entities:
+            guide = item.guide
+            domain = get_domain(guide.url)
+
+            if domain in blocked_domain:
+                continue
+
+            ques = Question(text=guide.text_in_prompt, url=guide.url, title=item.title)
+
+            new_item = await update_entity_from_url(
+                ques=ques,
+                session=session,
+                browser=browser,
+                entity_to_update=item,
+                cangetnull=True
+            )
+            guide = new_item.guide
+
+            if any(selector.get("method") == "techerror" for selector in guide.selectors):
+                blocked_domain.append(domain)
+            all_items.append(new_item)
+
+
+
+            data, is_broken = await extract_data(guide, browser)
+            histories.append(data)
+
+    session.add_all(histories)
+    await session.commit()
+
+    
+    return {
+        "updated_items": all_items,
+        "New_histories": histories
+    }
 
 @router.delete("/delete_entity")
 async def delete_entity(ent_id: EntityIdSchema, session: SessionDep):

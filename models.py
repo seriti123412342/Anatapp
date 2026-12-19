@@ -33,6 +33,7 @@ class Entity(Base):
     __tablename__ = "entity"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(unique=True, nullable=True)
     fields: Mapped[list[dict]] = mapped_column(JSON)
     history: Mapped[list["EntityData"]] = relationship(back_populates="entity", cascade="all, delete-orphan")
     guide: Mapped["Guide"] = relationship(back_populates="entity", cascade="all, delete-orphan")

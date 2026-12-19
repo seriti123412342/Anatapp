@@ -4,7 +4,7 @@ from typing import Literal
 class Question(BaseModel):
     text: str
     url: HttpUrl
-
+    title: str | None = None
 
 
 

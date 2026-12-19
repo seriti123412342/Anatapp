@@ -9,31 +9,27 @@ from ai.ai import ask_ai
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from urllib.parse import urlparse
+import httpx
 
 
 
-def detect_platform(url: str):
-    host = urlparse(url).hostname or ""
 
-    if host == "youtube.com" or host.endswith(".youtube.com") or host == "youtu.be":
-        return "youtube"
-
-    return "generic"
 
 async def extract_data(g: Guide, browser):
     result = []
     is_broken = False
     context = browser.contexts[0]
-    
 
     try:
         page = await context.new_page()
         await page.goto(g.url, wait_until="domcontentloaded", timeout=15000)
+     
+        
         await page.wait_for_timeout(2000)
 
         for item in g.selectors:
             if "youtube.com" in page.url:
-                button = page.locator("div.VfPpkd-RLmnJb")
+                button = page.locator('button[aria-label="Принять все"]')
 
                 if await button.count() > 0:
                     await button.first.click()
@@ -169,20 +165,10 @@ def clear_trash_tags(html, trash_tags):
 
 
 
-async def build_entity_and_history_from_url(
-    ques: Question,
-    session: SessionDep,
-    page,
-    browser,
-
-):
+async def build_entity_and_history_from_url(ques: Question, session: SessionDep, page, browser):
     url = str(ques.url)
-
-    await page.goto(
-        url,
-        wait_until="domcontentloaded",
-        timeout=30000
-    )
+    
+    await page.goto(url, wait_until="domcontentloaded", timeout=30000)
 
     await page.wait_for_timeout(6000)
 
@@ -198,52 +184,38 @@ async def build_entity_and_history_from_url(
     html = clear_trash_tags(html, trash_tags)
 
 
-    result = await ask_ai(
-        create_entity_prompt(html, ques)
-    )
+    result = await ask_ai(create_entity_prompt(html, ques))
 
-    entity = Entity(fields=result["fields"])
-
-    guide = Guide(
-        selectors=result["selectors"],
-        entity=entity,
-        url=url,
-        text_in_prompt=ques.text
-    )
+    entity = Entity(fields=result["fields"], title=ques.title)
+    guide = Guide(selectors=result["selectors"], entity=entity, url=url, text_in_prompt=ques.text)
 
     session.add(entity)
     session.add(guide)
-
     await session.flush()
 
     data, is_broken = await extract_data(guide, browser)
-
-    history = EntityData(
-        entity_id=entity.id,
-        fields=data
-    )
+    history = EntityData(entity_id=entity.id, fields=data)
 
     session.add(history)
-
     await session.commit()
-
     await session.refresh(entity)
     await session.refresh(guide)
     
     return entity, guide, history
+
 
 from fastapi import HTTPException
 async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity, cangetnull: bool):
     url = str(ques.url)
 
     context = browser.contexts[0]
+
     try:
         page = await context.new_page()
-        await page.goto(
-    url,
-    wait_until="domcontentloaded",
-    timeout=30000
-)
+        await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+
+
+        
         await page.wait_for_timeout(6000)
         html = await page.content()
     finally:
@@ -255,22 +227,13 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
     result = await ask_ai(create_entity_prompt(html, ques))
 
-
-
     entity_to_update.fields = result["fields"]
-
-
 
     if cangetnull is False:
             if not result or not result.get("selectors"):
                 raise HTTPException(422, "AI не смог создать селекторы")
-    
-
-            
+       
     entity_to_update.guide.selectors = result["selectors"]
-
-
-    
     entity_to_update.guide.url = str(ques.url)
     entity_to_update.guide.text_in_prompt = ques.text
 
@@ -306,27 +269,28 @@ async def extract_all(entities, browser, limit=5):
 
 async def update_histories(session: SessionDep, page, browser ):
     e_d = await session.scalars(
-    select(Entity)
-    .options(selectinload(Entity.guide))
-    .order_by(Entity.id.asc())
+        select(Entity)
+        .options(selectinload(Entity.guide))
+        .order_by(Entity.id.asc())
     )
 
     entities = e_d.all()
-    problem_entities = []
 
+    #LISTS AND ПЕРЕМЕННЫЕ
+    problem_entities = []
     histories = []
     preveious_exists = 0
     result = []
 
-
+  
 
     extracted = await extract_all(entities, browser, 5)
 
     for item, (data, is_broken) in zip(entities, extracted):
-        
-        print(f"Обрабатывание {item.id}")
+       
+        # print(f"Обрабатывание {item.id}")
         guide = item.guide
-
+        
 
             
         previous = await session.scalar(
@@ -343,6 +307,7 @@ async def update_histories(session: SessionDep, page, browser ):
 
         for field in item.fields:
             if is_broken:
+                problem_entities.append(item.id)
                 selectors = guide.selectors or []
 
                 if isinstance(selectors, dict):
@@ -385,7 +350,8 @@ async def update_histories(session: SessionDep, page, browser ):
 
                 ques = Question(
                     text=guide.text_in_prompt,
-                    url=guide.url
+                    url=guide.url,
+                    title=item.title,
                 )
 
                 new_item = await update_entity_from_url(
@@ -489,17 +455,20 @@ async def update_histories(session: SessionDep, page, browser ):
 
             else:
                 histories.append(history)
-
+    
     return result, histories, preveious_exists, problem_entities
 
 
 
+
+import requests
 
 async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
     histories = []
     no_changed_history = []
     result = []
     differences = None
+
     entity_result = await session.execute(
         select(Entity)
         .options(selectinload(Entity.guide))
@@ -513,6 +482,7 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
         detail="Entity не найдена"
     )
 
+
     previous = await session.scalar(
         select(EntityData)
         .where(EntityData.entity_id == entity.id)
@@ -521,10 +491,8 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
         )
     guide = entity.guide
 
-   
     data, is_broken = await extract_data(guide, browser)
- 
-        
+
     changed = False
     history = EntityData(entity_id=entity.id, fields=data)
 
