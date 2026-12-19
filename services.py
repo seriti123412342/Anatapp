@@ -11,7 +11,10 @@ from sqlalchemy.orm import selectinload
 from urllib.parse import urlparse
 import httpx
 
+from urllib.parse import urlparse
 
+def get_domain(url: str):
+    return urlparse(url).netloc.removeprefix("www.")
 
 
 
@@ -264,6 +267,18 @@ async def extract_all(entities, browser, limit=5):
     return await asyncio.gather(*(one(item) for item in entities))
 
 
+def has_techerror(guide):
+    selectors = guide.selectors or []
+
+    if isinstance(selectors, dict):
+        selectors = [
+            {"key": key, **value}
+            for key, value in selectors.items()
+            if isinstance(value, dict)
+        ]
+
+    return any(s.get("method") == "techerror" for s in selectors)
+
 
 
 
@@ -281,16 +296,19 @@ async def update_histories(session: SessionDep, page, browser ):
     histories = []
     preveious_exists = 0
     result = []
-
-  
+    broken_ip_domains = []
+    skip_item = False
 
     extracted = await extract_all(entities, browser, 5)
 
     for item, (data, is_broken) in zip(entities, extracted):
-       
+        
         # print(f"Обрабатывание {item.id}")
         guide = item.guide
-        
+
+        domain = get_domain(guide.url)
+        if domain in broken_ip_domains:
+            continue
 
             
         previous = await session.scalar(
@@ -306,6 +324,18 @@ async def update_histories(session: SessionDep, page, browser ):
         
 
         for field in item.fields:
+            value = next((x["value"] for x in data if x["key"] == field["key"]), None)
+            if value is None:
+                continue   
+            data_type = field["data_type"]
+            if data_type == "int" and type(value) is not int:
+                is_broken = True
+            elif data_type == "float" and not isinstance(value, (int, float)):
+                is_broken = True
+            elif data_type == "string" and not isinstance(value, str):
+                is_broken = True
+            
+
             if is_broken:
                 problem_entities.append(item.id)
                 selectors = guide.selectors or []
@@ -317,10 +347,7 @@ async def update_histories(session: SessionDep, page, browser ):
                         if isinstance(value, dict)
                     ]
 
-                if any(s.get("method") == "techerror" for s in selectors):
-                    problem_entities.append(item.id)
-                    continue
-
+               
                 selector = next(
                     (s for s in selectors if s.get("key") == field["key"]),
                     None
@@ -338,13 +365,13 @@ async def update_histories(session: SessionDep, page, browser ):
                     })
                     continue
 
-                broken_selectors = [
-                    s for s in selectors
-                    if s.get("selector") is None
-                ]
+                # broken_selectors = [
+                #     s for s in selectors
+                #     if s.get("selector") is None
+                # ]
 
-                if not broken_selectors:
-                    continue
+                # if not broken_selectors:
+                #     continue
 
                 print("Упс! Данные для парсера изменились, уже исправляем")
 
@@ -365,23 +392,19 @@ async def update_histories(session: SessionDep, page, browser ):
                 guide = new_item.guide
                 item = new_item
 
+
+                if has_techerror(guide):
+                    broken_ip_domains.append(domain)
+                    skip_item = True
+                    break
+
                 data, is_broken = await extract_data(guide, browser)
 
 
 
-        
-            value = next((x["value"] for x in data if x["key"] == field["key"]), None)
-            if value is None:
-                continue   
-            data_type = field["data_type"]
-            if data_type == "int" and type(value) is not int:
-                is_broken = True
-            elif data_type == "float" and not isinstance(value, (int, float)):
-                is_broken = True
-            elif data_type == "string" and not isinstance(value, str):
-                is_broken = True
-            if is_broken:
-                break
+            if skip_item:
+                continue
+
 
             key = field["key"]
 
