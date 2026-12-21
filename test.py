@@ -1,6 +1,6 @@
 from playwright.async_api import async_playwright
 import asyncio
-async def parse_avito(url: str):
+async def parse_some_url(url: str):
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
         page = await browser.new_page()
@@ -14,5 +14,5 @@ async def parse_avito(url: str):
 
         return html
 
-result = asyncio.run(parse_avito("https://www.binance.com/ru/price/ethereum/RUB"))
+result = asyncio.run(parse_some_url("urlsome"))
 print(result)
