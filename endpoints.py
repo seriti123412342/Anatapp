@@ -36,7 +36,7 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
 
         #Пожалуйста, пишите хоть немного подробный промт что вы хотите, если вы хотите, например цену за месяц,а не целиком сразу, пишите "отслеживай цену за месяц"
         entity, guide, history = await build_entity_and_history_from_url(ques, session, page, browser)
-        await browser.close()
+        await page.close()
     return {
             "entity": entity,
             "guide": guide, 

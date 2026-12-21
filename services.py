@@ -31,7 +31,7 @@ async def extract_data(g: Guide, browser):
         await page.goto(g.url, wait_until="domcontentloaded", timeout=15000)
      
         
-        await page.wait_for_timeout(2000)
+        await page.wait_for_timeout(1700)
 
         for item in g.selectors:
             if "youtube.com" in page.url:
@@ -176,7 +176,7 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
     
     await page.goto(url, wait_until="domcontentloaded", timeout=30000)
 
-    await page.wait_for_timeout(6000)
+    await page.wait_for_timeout(3000)
 
     html = await page.locator("body").inner_html()
 
@@ -189,9 +189,10 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
 
     html = clear_trash_tags(html, trash_tags)
 
-
+    print("now_ai_works")
     result = await ask_ai(create_entity_prompt(html, ques))
-
+    print("ai_finaled")
+    
     entity = Entity(fields=result["fields"], title=ques.title)
     guide = Guide(selectors=result["selectors"], entity=entity, url=url, text_in_prompt=ques.text)
 
@@ -229,9 +230,9 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     trash_tags = ["script", "style", "svg", "path", "noscript", "iframe", "video", "audio", "canvas", "link", "footer",]
     html = clear_trash_tags(html, trash_tags)
 
-
+    print("now_ai_works")
     result = await ask_ai(create_entity_prompt(html, ques))
-
+    print("ai_finaled")
     entity_to_update.fields = result["fields"]
 
     if cangetnull is False:
