@@ -1,17 +1,14 @@
 from unittest import result
-
 from fastapi import FastAPI, HTTPException, APIRouter, Depends, Request
 from ai.ai import *
-
 from schemas import  Question
-
 from db import setup_database, SessionDep, BrowserDep
-router = APIRouter()
 from sqlalchemy import select
 from typing import List
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-
+from sqlalchemy import cast
+from sqlalchemy.dialects.postgresql import JSONB
 from models import *
 from patchright.async_api import Browser, async_playwright
 from ai.ai_prompts import *
@@ -19,21 +16,18 @@ from services import *
 import time
 from seleniumbase import sb_cdp
 from urllib.parse import urlparse
-
-def get_domain(url):
-    return urlparse(url).hostname
-
-sb = sb_cdp.Chrome()
-endpoint_url = sb.get_endpoint_url()
-
 import httpx
 from bs4 import BeautifulSoup
-
-
 import re
 
 
-@router.post("/create_entity")
+router = APIRouter()
+sb = sb_cdp.Chrome()
+endpoint_url = sb.get_endpoint_url()
+
+
+
+@router.post("/create_entity", tags=["For User"])
 async def create_entity(ques: Question, session: SessionDep, request: Request):
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
@@ -51,7 +45,7 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
 
 
 
-@router.post("/update_histories")
+@router.post("/update_histories", tags=["For User"])
 async def update_history(session: SessionDep, request: Request):
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
@@ -71,7 +65,7 @@ async def update_history(session: SessionDep, request: Request):
     return {"histories": histories, "problem_entities": problem_entities}
     
 
-@router.post("/update_one_history/{entity_id}")
+@router.post("/update_one_history/{entity_id}", tags=["For User"])
 async def update_one_history(session: SessionDep, entity_id: int):
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
@@ -95,7 +89,7 @@ async def update_one_history(session: SessionDep, entity_id: int):
     }
 
 
-@router.post("/update_entity/{entity_id}")
+@router.post("/update_entity/{entity_id}", tags=["For User"])
 async def update_entity(session: SessionDep, entity_id: int):
     entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
     
@@ -119,7 +113,7 @@ async def update_entity(session: SessionDep, entity_id: int):
     }
 
 
-@router.get("/get_entity/{entity_id}")
+@router.get("/get_entity/{entity_id}", tags=["For Dev"])
 async def get_one_entity(entity_id: int, session: SessionDep):
     entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
 
@@ -129,7 +123,7 @@ async def get_one_entity(entity_id: int, session: SessionDep):
 
 
 
-@router.get("/get_entity")
+@router.get("/get_entity", tags=["For Dev"])
 async def get_entities(session: SessionDep):
     entities = await session.scalars(
         select(Entity)
@@ -144,12 +138,10 @@ async def get_entities(session: SessionDep):
         "entities": entities.all()
     }
 
-from sqlalchemy import cast
-from sqlalchemy.dialects.postgresql import JSONB
 
 
 
-@router.post("/fixed_ip_problems_entity")
+@router.post("/fixed_ip_problems_entity", tags=["For User"])
 async def fixed_entity(session: SessionDep, limit: LimitSchema):
     histories = []
     all_items = []
@@ -198,7 +190,7 @@ async def fixed_entity(session: SessionDep, limit: LimitSchema):
         "New_histories": histories
     }
 
-@router.delete("/delete_entity")
+@router.delete("/delete_entity", tags=["For User"])
 async def delete_entity(ent_id: EntityIdSchema, session: SessionDep):
     entity = await session.scalar(select(Entity).where(Entity.id == ent_id.id))
     if not entity:

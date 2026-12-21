@@ -20,6 +20,7 @@ from seleniumbase import sb_cdp
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await setup_database()
     yield
 
 
@@ -30,7 +31,7 @@ app = FastAPI(lifespan=lifespan)
 
 
 app.include_router(endpoints.router)
-app.include_router(test.router)
+
 
 
 

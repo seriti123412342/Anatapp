@@ -10,8 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from urllib.parse import urlparse
 import httpx
-
+import asyncio
 from urllib.parse import urlparse
+from fastapi import HTTPException
+import base64
+from bs4 import BeautifulSoup
 
 def get_domain(url: str):
     return urlparse(url).netloc.removeprefix("www.")
@@ -127,7 +130,7 @@ async def extract_data(g: Guide, browser):
 
 
 
-import base64
+
 def apply_transform(value: str, transform: str):
     if transform == "base64_decode:rub":
         decoded = base64.b64decode(value).decode("utf-8")
@@ -150,7 +153,7 @@ def apply_transform(value: str, transform: str):
 
 
 def clear_trash_tags(html, trash_tags):
-    from bs4 import BeautifulSoup
+    
 
     soup = BeautifulSoup(html, 'lxml')
 
@@ -207,7 +210,6 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
     return entity, guide, history
 
 
-from fastapi import HTTPException
 async def update_entity_from_url(ques: Question, session: SessionDep, browser: Browser, entity_to_update: Entity, cangetnull: bool):
     url = str(ques.url)
 
@@ -251,7 +253,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
 
 
-import asyncio
+
 
 async def extract_all(entities, browser, limit=5):
     sem = asyncio.Semaphore(limit)          # не больше 5 вкладок одновременно
@@ -357,6 +359,7 @@ async def update_histories(session: SessionDep, page, browser ):
                 if selector and selector.get("method") == "not_in_stock":
                     result.append({
                         "entity_id": item.id,
+                        "entity_title": item.title,
                         "key": field["key"],
                         "url": guide.url,
                         "history_value": None,
@@ -441,6 +444,7 @@ async def update_histories(session: SessionDep, page, browser ):
                     result.append({
                             "entity_id": item.id,
                             "key": field["key"],
+                            "entity_title": item.title,
                             "url": guide.url,
                             "history_value": new_value,
                             "differences": differences,
@@ -461,6 +465,7 @@ async def update_histories(session: SessionDep, page, browser ):
                         result.append({
                             "entity_id": item.id,
                             "history_value": new_value,
+                            "entity_title": item.title,
                             "url": guide.url,
                             "key": field["key"],
                             "differences": differences,
@@ -470,6 +475,7 @@ async def update_histories(session: SessionDep, page, browser ):
                         result.append({
                                 "entity_id": item.id,
                                 "history_value": new_value,
+                                "entity_title": item.title,
                                 "key": field["key"],
                                 "differences": differences,
                                 "final": f"Ваши данные из:{old_value} стали:{differences} за последнее обновление"
@@ -484,7 +490,7 @@ async def update_histories(session: SessionDep, page, browser ):
 
 
 
-import requests
+
 
 async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
     histories = []
