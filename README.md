@@ -82,7 +82,7 @@ Open `.env` and configure your environment variables.
 **Required setting:**
 
 - `AI_API_KEY` — your AI provider API key.
-- BASE_URL - your base_url with AI API key.s
+- `BASE_URL` - your base_url with AI API key.
 **Optional database settings:**
 
 - `DB_HOST` — database host. Default: `127.0.0.1`.
