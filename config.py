@@ -1,18 +1,31 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
 
 class Settings(BaseSettings):
-    db_host: str
-    db_port: int
-    database_url: str
-    db_name: str
-    db_user: str
-    db_password: str
     ai_api_key: str
+
+    db_host: str = "db"
+    db_port: int = 5432
+    db_name: str = "anatapp"
+    db_user: str = "anatapp"
+    db_password: str = "anatapp_internal_password"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+    )
+
     @property
-    def DATABASE_URL_asyncpg(self):
-        return f"postgresql+asyncpg://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
+    def database_url(self) -> str:
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.db_user,
+            password=self.db_password,
+            host=self.db_host,
+            port=self.db_port,
+            database=self.db_name,
+        ).render_as_string(hide_password=False)
 
-
-    model_config = SettingsConfigDict(env_file=".env")
 
 settings = Settings()

@@ -1,36 +1,48 @@
-
 services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: anatapp
+      POSTGRES_USER: anatapp
+      POSTGRES_PASSWORD: ${ANATAPP_DB_PASSWORD:-anatapp_internal_password}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anatapp -d anatapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   server:
     build:
       context: .
-    container_name: anatapp
-    ports:
-      - "8000:8000"
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+    init: true
     shm_size: "1gb"
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
     env_file:
       - .env
+
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: anatapp
+      DB_USER: anatapp
+      DB_PASSWORD: ${ANATAPP_DB_PASSWORD:-anatapp_internal_password}
+
     depends_on:
       db:
         condition: service_healthy
-    restart: unless-stopped
-
-  db:
-    ports:
-      - "127.0.0.1:5433:5432"
-    image: postgres:18
-    container_name: anatapp_db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-    volumes:
-      - postgres_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
 
 volumes:
   postgres_data:

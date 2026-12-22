@@ -1,40 +1,23 @@
-
 # syntax=docker/dockerfile:1
 
-ARG PYTHON_VERSION=3.13.14
-FROM python:${PYTHON_VERSION}-slim
+FROM python:3.13.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV CHROME_BIN=/usr/bin/chromium
 
 WORKDIR /app
 
-ARG UID=10001
-
-RUN adduser \
-    --disabled-password \
-    --gecos "" \
-    --home /home/appuser \
-    --shell /sbin/nologin \
-    --uid "${UID}" \
-    appuser
-
-# Устанавливаем Chromium и виртуальный дисплей
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \
-    xvfb \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN --mount=type=cache,target=/root/.cache/pip \
-    --mount=type=bind,source=requirements.txt,target=requirements.txt \
-    python -m pip install -r requirements.txt
+COPY requirements.txt .
 
-RUN mkdir -p /app/downloaded_files && \
-    chown -R appuser:appuser /app
+RUN python -m pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=appuser:appuser . .
-
-USER appuser
+COPY . .
 
 EXPOSE 8000
 

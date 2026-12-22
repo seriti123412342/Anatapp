@@ -1,46 +1,33 @@
-from fastapi import FastAPI, HTTPException, Response, Depends
-import test
 import asyncio
-from authx import AuthX, AuthXConfig
 import sys
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(
         asyncio.WindowsProactorEventLoopPolicy()
     )
 
-
-import uvicorn
+from db import setup_database, close_database
 import endpoints
-from db import setup_database
-from contextlib import asynccontextmanager
-from patchright.async_api import async_playwright
-
-from seleniumbase import sb_cdp
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await setup_database()
-    yield
+
+    try:
+        yield
+    finally:
+        await close_database()
 
 
-
-
-app = FastAPI(lifespan=lifespan)
-
-
+app = FastAPI(
+    title="Anatapp",
+    description="Universal AI-powered Data Monitoring Platform",
+    version="1.0.0",
+    lifespan=lifespan,
+)
 
 app.include_router(endpoints.router)
-
-
-
-
-if __name__ == '__main__':
-    uvicorn.run("main:app", reload=True)
-
-
-
-
-
-
-
