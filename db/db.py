@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from config import settings
-from models import Base
+from db.models import Base
 
 
 async_engine = create_async_engine(

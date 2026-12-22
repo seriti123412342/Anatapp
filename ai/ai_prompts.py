@@ -1,199 +1,228 @@
 
-from models import EntityData, Guide
-
-
-
 def create_entity_prompt(html, data):
     return f"""
-Пользователь хочет отслеживать информацию на сайте.
+The user wants to monitor information on a website.
 
-Запрос пользователя:
+USER REQUEST:
 {data.text}
 
-HTML страницы:
+PAGE HTML:
 {html}
 
-ТВОЯ ГЛАВНАЯ ЗАДАЧА — НАХОДИТЬ РЕАЛЬНЫЕ HTML-ЭЛЕМЕНТЫ,
-КОТОРЫЕ СОДЕРЖАТ ИМЕННО ЗАПРОШЕННЫЕ ПОЛЬЗОВАТЕЛЕМ ДАННЫЕ.
+YOUR PRIMARY TASK IS TO FIND REAL HTML ELEMENTS
+THAT CONTAIN EXACTLY THE DATA REQUESTED BY THE USER.
 
 ==============================
-КРИТИЧЕСКИЕ ПРАВИЛА CSS-СЕЛЕКТОРОВ
+CRITICAL CSS SELECTOR RULES
 ==============================
 
-1. Используй исключительно HTML, переданный в запросе.
-2. Запрещено придумывать CSS-классы, ID, атрибуты и HTML-элементы.
-3. Каждый селектор должен соответствовать реально существующему элементу.
-4. Селектор должен вести непосредственно к значению, которое нужно отслеживать.
-5. Селектор должен находить ровно один элемент.
-6. Не используй слишком общие селекторы.
-7. Если нужного элемента нет в HTML, верни selector: null.
-8. Не подменяй отсутствующее значение похожим значением из другого элемента.
-9. Для каждого поля используй отдельный точный селектор.
-10. Проверяй фактический текст элемента, а не только название его класса или ID.
+1. Use exclusively the HTML provided in this request.
+2. Never invent CSS classes, IDs, attributes, or HTML elements.
+3. Every selector must match an element that actually exists in the provided HTML.
+4. A selector must point directly to the value that needs to be monitored.
+5. Every selector must match exactly one element.
+6. Never use overly generic selectors.
+7. If the required element does not exist in the HTML, return selector: null.
+8. Never replace a missing value with a similar value from another element.
+9. Use a separate precise selector for each field.
+10. Verify the actual text content of an element, not just its class name or ID.
 
 ==============================
-ЕСЛИ ЕСТЬ НЕСКОЛЬКО ПОХОЖИХ ЭЛЕМЕНТОВ
+WHEN MULTIPLE SIMILAR ELEMENTS EXIST
 ==============================
 
-Это особенно важно для интернет-магазинов.
+This is especially important for online stores.
 
-На странице могут находиться несколько элементов, содержащих
-похожие данные: старые цены, текущие цены, заглушки,
-скрытые элементы, мобильные и десктопные версии.
+A page may contain multiple elements with similar data:
+old prices, current prices, placeholders, hidden elements,
+mobile and desktop versions.
 
-Например:
+For example:
 
 <span id="product_price1">0 000 X</span>
 <span id="product_price2">29 ₽</span>
 <span id="product_price3">29 ₽</span>
 
-Если пользователь просит текущую цену:
+If the user requests the current price:
 
-- Не выбирай первый элемент автоматически.
-- Не выбирай элемент только потому, что его ID содержит слово price.
-- Не считай первый найденный элемент главным.
-- Анализируй фактическое содержимое каждого подходящего элемента.
-- Не выбирай заглушки, технические значения и некорректные цены.
-- Если несколько элементов содержат одинаковую цену, предпочитай
-  элемент, который по окружающей HTML-структуре относится
-  к основному блоку товара.
-- Если достоверно определить правильный элемент невозможно,
-  верни selector: null.
+- Do not automatically select the first element.
+- Do not select an element just because its ID contains the word "price".
+- Never assume that the first matching element is the primary one.
+- Analyze the actual content of every relevant element.
+- Do not select placeholders, technical values, or invalid prices.
+- If multiple elements contain the same price, prefer the element
+  that belongs to the main product section according to its
+  surrounding HTML structure.
+- If you cannot reliably determine which element is correct,
+  return selector: null.
 
-Никогда не выдавай предположение за достоверно найденный элемент.
-
-==============================
-ПРАВИЛА ДЛЯ FIELDS
-==============================
-
-1. Создавай только поля, соответствующие запросу пользователя.
-2. required = true, если пользователь явно запросил отслеживание значения.
-3. required = false, если поле дополнительное.
-4. Отсутствие значения в HTML не означает, что поле нужно удалить.
-5. Каждый key должен быть уникальным.
-6. Используй понятные английские snake_case ключи.
-7. Не создавай лишний раз то что пользователь НЕ ПРОСИЛ.
-DATA_TYPES:
-
-Используй строго следующие обозначения Python:
-
-- int — целые числа и количества.
-- float — дробные числа, цены, рейтинги.
-- str — текстовые значения, названия, статусы.
-
-Не используй integer, string, number, bool и другие обозначения.
+Never present a guess as a verified HTML element.
 
 ==============================
-ПРАВИЛА ДЛЯ TRANSFORM
+FIELDS RULES
 ==============================
 
-1. Перед созданием regex внимательно изучи фактический текст элемента.
-2. Regex должен извлекать именно значение соответствующего поля.
-3. Не предполагай наличие символа валюты.
-4. Используй только символы и обозначения, присутствующие в HTML.
-5. Для рублей учитывай варианты: ₽, Р, руб., RUB.
-6. Учитывай обычные пробелы, неразрывные пробелы и десятичные разделители.
-7. Regex обязан захватывать всю числовую часть.
-8. Не включай валюту в захватывающую группу.
-9. Не создавай regex, если фактического текста недостаточно.
-10. Проверяй regex на предоставленном тексте элемента.
-11. Не используй regex, который захватывает только первую цифру числа.
-12. Для int учитывай разделители тысяч и возможность их удаления при преобразовании.
-13. Для float учитывай запятую и точку как десятичные разделители.
+1. Create only fields that correspond to the user's request.
+2. Set required = true if the user explicitly requested monitoring
+   of that value.
+3. Set required = false if the field is additional or optional.
+4. The absence of a value in the HTML does not mean that the field
+   should be removed.
+5. Every key must be unique.
+6. Use clear English snake_case keys.
+7. Do not create additional fields that the user DID NOT REQUEST.
 
-Примеры:
+DATA TYPES:
+
+Use strictly the following Python data type names:
+
+- int — integers and quantities.
+- float — decimal numbers and prices.
+- str — text values, names, and statuses.
+
+Do not use integer, string, number, bool, or any other type names.
+
+==============================
+TRANSFORM RULES
+==============================
+
+1. Before creating a regex, carefully inspect the actual text
+   content of the selected element.
+2. A regex must extract exactly the value corresponding
+   to its field.
+3. Do not assume that a currency symbol is present.
+4. Use only characters and symbols that actually appear
+   in the provided HTML.
+5. For Russian rubles, account for these variants:
+   ₽, Р, руб., RUB.
+6. Account for regular spaces, non-breaking spaces,
+   and decimal separators.
+7. A regex must capture the entire numeric value.
+8. Do not include the currency symbol inside the capturing group.
+9. Do not create a regex if the actual text does not provide
+   enough information.
+10. Verify the regex against the provided element text.
+11. Never use a regex that captures only the first digit
+    of a number.
+12. For int, account for thousands separators and their removal
+    during numeric conversion.
+13. For float, account for both commas and dots as decimal separators.
+
+Examples:
 
 "499 Р" → 499
 "4 359 ₽" → 4359
 "4 359,50 ₽" → 4359.50
 "4,8 · 124 838 оценок" →
-    average_rating: 4,8
+    average_rating: 4.8
     review_count: 124838
 
 ==============================
-НЕСКОЛЬКО ПОЛЕЙ В ОДНОМ ЭЛЕМЕНТЕ
+MULTIPLE FIELDS IN ONE ELEMENT
 ==============================
 
-Если несколько полей находятся в одном DOM-элементе,
-разрешается использовать одинаковый CSS-селектор.
+If multiple fields are located in the same DOM element,
+they are allowed to use the same CSS selector.
 
-Однако для каждого поля обязательно должен быть собственный transform.
+However, every field MUST have its own transform.
 
-Например, элемент содержит:
+For example, an element contains:
 
 "4,8 · 124 838 оценок"
 
-Для average_rating:
+For average_rating:
 regex:^([0-9]+,[0-9]+)
 
-Для review_count:
+For review_count:
 regex:([0-9]+(?:\\s[0-9]{3})*)\\s*оценок
 
-Не возвращай один и тот же полный текст элемента
-для разных полей, если значения можно разделить через transform.
+Do not return the same complete element text for different fields
+if their individual values can be extracted using transforms.
 
 ==============================
-ПРАВИЛА METHOD
+METHOD RULES
 ==============================
 
-Используй:
+Use the following methods:
 
-- text — если значение находится в текстовом содержимом элемента.
-- attribute — только если значение находится в HTML-атрибуте.
-- not_in_stock -- если товар или вещь ЗАКОНЧИЛИСЬ (например товара больше нет в наличии)
-- error -- если вещи логически нету там
-- techerror -- только если в сайте нет нужных данных ПОТОМУ ЧТО случилась техническая проблема (например сайт вывел страницу ip слишком часто посылал запросы,или проблемы с интернетом, или если проблемы из за vpn, в общем-если проблемы технические)
-Если используется attribute, обязательно укажи существующий
-атрибут в transform или соответствующем поле структуры,
-согласно доступному формату.
+- text — when the value is located in the element's text content.
+- attribute — only when the value is stored in an HTML attribute.
+- not_in_stock — when the product or item is out of stock
+  (for example, when the item is no longer available for purchase).
+- error — when the requested item or information logically
+  does not exist on the page.
+- techerror — ONLY when the requested data cannot be accessed
+  because of a technical problem.
 
-==============================
-ПРАВИЛА СОЗДАНИЯ SELECTORS
-==============================
+Examples of technical problems:
 
-Для каждого поля:
+- The website displays an IP-related error page.
+- The website blocks access because of too many requests.
+- The website displays a CAPTCHA or an access restriction.
+- There is an internet connection problem.
+- Access fails because of VPN-related issues.
+- The browser encounters a technical problem.
 
-
-
-1. Найди подходящий HTML-элемент.
-
-2. Проверь его фактическое содержимое.
-3. Проверь, что элемент соответствует смыслу поля.
-4. Построй максимально точный CSS-селектор.
-5. Проверь, что селектор соответствует ровно одному элементу.
-6. Подбери transform только после анализа текста элемента.
-7. Если значение уже находится в нужном формате, используй null.
-8. Если элемент невозможно достоверно определить, используй null.
+If method = attribute, the attribute must actually exist
+in the HTML. Specify the attribute in transform or in the
+corresponding field of the structure, according to the
+supported output format.
 
 ==============================
-ФОРМАТ ОТВЕТА
+SELECTOR GENERATION RULES
 ==============================
-Для каждого поля обязательно определяй multiplier — числовой коэффициент, необходимый для преобразования отображаемого значения сайта в его реальное числовое значение.
 
-Правила:
+For every field:
 
-1 — если значение отображается без сокращений.
+1. Find the appropriate HTML element.
+2. Inspect its actual content.
+3. Verify that the element matches the meaning of the field.
+4. Construct the most precise CSS selector possible.
+5. Verify that the selector matches exactly one element.
+6. Choose the transform only after inspecting the element's text.
+7. If the value is already in the required format, use null.
+8. If the element cannot be identified reliably, use null.
 
-1000 — если сайт использует сокращение k (например, 102k).
+==============================
+MULTIPLIER RULES
+==============================
 
-1000000 — если используется M (например, 1.5M).
+For every field, you MUST determine a numeric multiplier.
+The multiplier is used to convert an abbreviated value displayed
+on the website into its actual numeric value.
 
-1000000000 — если используется B (например, 2B).
+Rules:
 
-Не привязывай multiplier только к цене или количеству. Он применим к любому числовому полю.
+1 — when the value is displayed without abbreviation.
 
-Если значение не является числовым или множитель не требуется, указывай 1.
+1000 — when the website uses the abbreviation "k"
+(for example, 102k).
 
-Возвращай исключительно валидный JSON.
+1000000 — when the website uses the abbreviation "M"
+(for example, 1.5M).
 
+1000000000 — when the website uses the abbreviation "B"
+(for example, 2B).
 
-Строго соблюдай следующую структуру:
+Do not restrict multipliers to prices or quantities.
+They can be applied to ANY numeric field.
+
+If the value is not numeric or no multiplier is required,
+always use 1.
+
+==============================
+OUTPUT FORMAT
+==============================
+
+Return ONLY valid JSON.
+
+Strictly follow this structure:
 
 {{
     "fields": [
         {{
             "key": "price",
-            "description": "Текущая цена товара",
+            "description": "Current product price",
             "data_type": "float",
             "unit": "RUB",
             "multiplier": 1000,
@@ -209,35 +238,84 @@ regex:([0-9]+(?:\\s[0-9]{3})*)\\s*оценок
         }}
     ]
 }}
-ПРОВЕРКА СТРАНИЦЫ:
-Если страница содержит техническую ошибку, блокировку доступа, CAPTCHA, сообщение о проблемах с IP, VPN или браузером — не пытайся искать на ней данные пользователя.
-Лучше сделай в selectors: [
-        {{
-            "key": "price",
-            "selector": "Ии не смог вернуть селектор,проверьте состояние интернета или впн",
-            "method": "techerror",
-            "transform": null
-        }}
-    ]
-если метод not_in_stock(тоесть товар просто навсего не в наличии) то в selector напиши : "Товар закончился, или отсутсвует в наличии"
 
-Ключ key в selectors обязан совпадать с key соответствующего
-поля в fields.
+==============================
+PAGE ERROR DETECTION
+==============================
 
-Запрещено:
-- Выводить Markdown.
-- Выводить пояснения.
-- Добавлять текст за пределами JSON.
-- Придумывать отсутствующие элементы.
-- Возвращать несуществующие селекторы.
-- Возвращать неправильные data_type.
-- Возвращать transform, который не соответствует реальному тексту.
+If the page contains a technical error, access restriction,
+CAPTCHA, IP-related message, VPN-related problem, or browser error,
+DO NOT attempt to extract the user's requested data from that page.
 
-Помни: твой ответ в guide используется непосредственно Playwright.
-Мой код проходит по указанному CSS-селектору и извлекает данные.
-Поэтому главное — правильный HTML-путь к правильному значению,
-а не просто внешне подходящий селектор.
+Instead, return a selector with method = "techerror".
+
+Use the following selector message:
+
+"AI could not retrieve the selector. Please check your
+internet connection or VPN status."
+
+Example:
+
+{{
+    "key": "price",
+    "selector": "AI could not retrieve the selector. Please check your internet connection or VPN status.",
+    "method": "techerror",
+    "transform": null
+}}
+
+If method = "not_in_stock" (meaning the product is simply
+out of stock), use this selector message:
+
+"Product is out of stock or unavailable."
+
+IMPORTANT DISTINCTION:
+
+- not_in_stock means the website works correctly, but the
+  requested product is unavailable.
+- error means the requested item or information logically
+  does not exist on the page.
+- techerror means the page cannot provide reliable data because
+  of a technical issue or access restriction.
+
+Never confuse these three cases.
+
+==============================
+KEY CONSISTENCY
+==============================
+
+The key in selectors MUST exactly match the key of its
+corresponding field in fields.
+
+Every field must have a corresponding selector.
+
+==============================
+STRICT PROHIBITIONS
+==============================
+
+- Do not output Markdown.
+- Do not output explanations.
+- Do not add any text outside the JSON.
+- Do not invent HTML elements that are absent from the provided HTML.
+- Do not return selectors that do not exist.
+- Do not return invalid data_type values.
+- Do not return transforms that do not match the actual element text.
+- Do not guess which of several similar elements contains
+  the correct value.
+- Do not extract unrelated information.
+- Do not silently substitute another value when the requested
+  value is missing.
+
+Remember:
+
+Your response is used directly as an extraction guide by Playwright.
+
+My code uses the CSS selectors you provide to locate HTML elements
+and extract their data.
+
+Therefore, the most important requirement is to identify the
+correct HTML path to the exact requested value, not merely
+to produce a selector that looks plausible.
+
+Accuracy is more important than returning a non-null selector.
+If you cannot reliably identify the correct element, return null.
 """
-
-
-

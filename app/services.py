@@ -1,8 +1,8 @@
 import time
-from models import *
+from db.models import *
 import re
-from schemas import *
-from db import SessionDep
+from app.schemas import *
+from db.db import SessionDep
 from ai.ai_prompts import *
 from patchright.async_api import Browser, async_playwright
 from ai.ai import ask_ai

@@ -9,8 +9,8 @@ if sys.platform == "win32":
         asyncio.WindowsProactorEventLoopPolicy()
     )
 
-from db import setup_database, close_database
-import endpoints
+from db.db import setup_database, close_database
+from app import endpoints
 
 
 @asynccontextmanager

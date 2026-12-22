@@ -162,6 +162,27 @@ When startup is complete, open the API documentation:
 - **ReDoc:** http://127.0.0.1:8000/redoc
 
 You can now interact with Anatapp through the API.
+Creating Your First Entity
+
+To create your first monitoring entity, use the create_entity endpoint.
+
+Fill in the following fields:
+
+text — describe what information you want to monitor. For example: "Track the price of this product".
+
+url — provide the URL of the webpage containing the information you want to track.
+
+title — enter a name for your entity. For example: "iPhone 16 Price".
+
+Example
+
+{
+  "text": "Track the price of this product",
+  "url": "https://example.com/product",
+  "title": "iPhone 16 Price"
+}
+
+Anatapp will analyze the webpage, generate extraction instructions using AI, and create an entity for monitoring the requested information.
 
 ## Stopping Anatapp
 

@@ -1,18 +1,18 @@
 from unittest import result
 from fastapi import FastAPI, HTTPException, APIRouter, Depends, Request
 from ai.ai import *
-from schemas import  Question
-from db import setup_database, SessionDep, BrowserDep
+from app.schemas import  Question
+from db.db import setup_database, SessionDep, BrowserDep
 from sqlalchemy import select
 from typing import List
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy import cast
 from sqlalchemy.dialects.postgresql import JSONB
-from models import *
+from db.models import *
 from patchright.async_api import Browser, async_playwright
 from ai.ai_prompts import *
-from services import *
+from .services import *
 import time
 from seleniumbase import sb_cdp
 from urllib.parse import urlparse
