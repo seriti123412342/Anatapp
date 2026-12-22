@@ -101,13 +101,10 @@ Start the PostgreSQL container:
 
 ```powershell
 docker compose up -d db
+docker compose up -d --build
 ```
 
-Check the container status:
 
-```powershell
-docker compose ps
-```
 
 Wait until PostgreSQL reports a `healthy` status.
 
