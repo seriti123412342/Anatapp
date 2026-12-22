@@ -14,5 +14,3 @@ async def parse_some_url(url: str):
 
         return html
 
-result = asyncio.run(parse_some_url("urlsome"))
-print(result)
