@@ -1,12 +1,12 @@
 from playwright.async_api import async_playwright
 import asyncio
-async def parse_some_url(url: str):
+async def parse_some_url(url: str, selector: str):
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
         page = await browser.new_page()
 
         await page.goto(url, wait_until="domcontentloaded", timeout=30000)
-        await page.wait_for_timeout(5500)
+        await page.wait_for_timeout(2000)
 
         html = await page.locator("body").inner_text()
 
@@ -14,3 +14,5 @@ async def parse_some_url(url: str):
 
         return html
 
+result = asyncio.run(parse_some_url("https://funpay.com/lots/offer?id=85562246", ".payment-method .payment-value"))
+print(result)

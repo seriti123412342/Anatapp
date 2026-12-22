@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     db_name: str = "anatapp"
     db_user: str = "anatapp"
     db_password: str
-
+    base_url: str
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore",

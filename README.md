@@ -82,7 +82,7 @@ Open `.env` and configure your environment variables.
 **Required setting:**
 
 - `AI_API_KEY` — your AI provider API key.
-
+- BASE_URL - your base_url with AI API key.s
 **Optional database settings:**
 
 - `DB_HOST` — database host. Default: `127.0.0.1`.
@@ -92,6 +92,30 @@ Open `.env` and configure your environment variables.
 - `DB_PASSWORD` — database password.
 
 You only need to provide `AI_API_KEY` if you want to use the default database configuration. All other settings can be customized if needed.
+
+### Configuration Example
+
+Create a `.env` file in the project root directory and configure your environment variables in the following order:
+
+1. Set your `AI_API_KEY`.
+2. Set your `BASE_URL` to the base URL of your AI provider's API.
+3. Configure the database settings if you don't want to use the default values.
+
+Your `.env` file should look like this:
+
+```env
+AI_API_KEY=your_ai_api_key
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=anatapp
+DB_USER=anatapp
+DB_PASSWORD=your_database_password
+BASE_URL=https://your-ai-provider.com/v1
+```
+
+**Important:** Replace the example API key, base URL, and database password with your actual values. Make sure the database credentials match your PostgreSQL configuration.
+
+If you use the default database configuration, you only need to provide `AI_API_KEY` and `BASE_URL`.
 
 ## 3. Start PostgreSQL
 

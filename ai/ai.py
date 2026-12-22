@@ -4,9 +4,9 @@ import json
 from openai import AsyncOpenAI
 import os
 api_key = os.getenv("AI_API_KEY")
-
+base_url = os.getenv("BASE_URL")
 client = AsyncOpenAI(
-    base_url="https://api.target-app.shop/v1",
+    base_url=base_url,
     api_key=api_key,
     timeout=90.0,
     max_retries=2

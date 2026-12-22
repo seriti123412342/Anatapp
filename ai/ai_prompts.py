@@ -27,6 +27,24 @@ CRITICAL CSS SELECTOR RULES
 9. Use a separate precise selector for each field.
 10. Verify the actual text content of an element, not just its class name or ID.
 
+CSS selector validation:
+
+Before returning any CSS selector, verify that it actually matches an element in the provided HTML.
+
+Never guess, invent, or assume CSS class names or element structures.
+
+Use only selectors supported by the actual HTML structure.
+
+Verify that the selector matches the intended element, not just any element.
+
+If the intended element cannot be found or the selector cannot be verified, return null for that selector.
+
+Do not confuse a plausible selector with a verified selector.
+
+Prefer the simplest unique selector that reliably identifies the required element.
+
+The correctness of the selector is more important than returning a non-null selector.
+
 ==============================
 WHEN MULTIPLE SIMILAR ELEMENTS EXIST
 ==============================
@@ -182,7 +200,22 @@ For every field:
 6. Choose the transform only after inspecting the element's text.
 7. If the value is already in the required format, use null.
 8. If the element cannot be identified reliably, use null.
+9.If a problem suddenly arises — whether it’s an IP issue,
+a VPN issue, a stock shortage, or some other reason why
+the selectors couldn’t be retrieved — write it in the “explanation” field.
 
+**Language requirement:**
+
+Write the entire `explanation` field in the same language as the user's `text` field.
+
+Detect the language of the `text` field automatically and use it consistently. Do not default to English or use the language of the system prompt.
+
+For example:
+- If `text` is written in Russian, write `explanation` in Russian.
+- If `text` is written in English, write `explanation` in English.
+- If `text` is written in another language, use that language.
+
+Keep technical terms, selector names, URLs, and code unchanged when necessary. Only the natural-language explanation must follow the user's language.
 ==============================
 MULTIPLIER RULES
 ==============================
@@ -235,6 +268,7 @@ Strictly follow this structure:
             "selector": ".product-price",
             "method": "text",
             "transform": null
+            "explanation": "the price was correctly charged"
         }}
     ]
 }}
