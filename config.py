@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     db_port: int = 5432
     db_name: str = "anatapp"
     db_user: str = "anatapp"
-    db_password: str = "anatapp_internal_password"
+    db_password: str
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -53,171 +53,211 @@ You don't need to manually write parsing scripts or CSS selectors.
 - AI API
 - Docker
 
-## Getting Started
+# Getting Started
 
-### Requirements
+## Requirements
 
 - Git
+- Python 3.13+
 - Docker Desktop with Docker Compose
 - An AI API key compatible with the AI endpoint configured in `ai/ai.py`
 
-### 1. Clone the repository
+## 1. Clone the repository
 
 ```bash
-git clone https://github.com/seriti123412342/Anatapp.git
-cd Anatapp
+git clone https://github.com/seriti123412342/Anatap.git
+cd Anatap
 ```
 
-### 2. Create your environment file
+## 2. Configure environment variables
 
-Copy `.env.example` to `.env`.
-
-**Windows PowerShell:**
+Copy the example environment file:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-**Linux / macOS:**
+Open `.env` and configure your environment variables.
 
-```bash
-cp .env.example .env
+**Required setting:**
+
+- `AI_API_KEY` — your AI provider API key.
+
+**Optional database settings:**
+
+- `DB_HOST` — database host. Default: `127.0.0.1`.
+- `DB_PORT` — database port. Default: `5432`.
+- `DB_NAME` — database name. Default: `anatapp`.
+- `DB_USER` — database username. Default: `anatapp`.
+- `DB_PASSWORD` — database password.
+
+You only need to provide `AI_API_KEY` if you want to use the default database configuration. All other settings can be customized if needed.
+
+## 3. Start PostgreSQL
+
+Make sure Docker Desktop is running.
+
+Start the PostgreSQL container:
+
+```powershell
+docker compose up -d db
 ```
 
-Open `.env` and enter your AI API key:
+Check the container status:
 
-```env
-AI_API_KEY=your_ai_api_key_here
-```
-
-You only need to provide the AI API key.
-
-PostgreSQL database name, username, password, and internal connection settings are configured automatically by Docker Compose. You do not need to install or configure PostgreSQL separately.
-
-Do not commit `.env` or share your API key.
-
-### 3. Build and start Anatapp
-
-Run:
-
-```bash
-docker compose up --build -d
-```
-
-Docker Compose will:
-
-1. Build the Anatapp application image.
-2. Create a PostgreSQL container.
-3. Initialize the database and database user.
-4. Create persistent storage for PostgreSQL.
-5. Wait until PostgreSQL is healthy.
-6. Start the FastAPI application.
-
-### 4. Open the API
-
-After the containers have started, open:
-
-**Swagger UI:** http://127.0.0.1:8000/docs
-
-**ReDoc:** http://127.0.0.1:8000/redoc
-
-## Docker Commands
-
-View application logs:
-
-```bash
-docker compose logs -f server
-```
-
-View database logs:
-
-```bash
-docker compose logs -f db
-```
-
-Check container status:
-
-```bash
+```powershell
 docker compose ps
 ```
 
-Stop the application:
+Wait until PostgreSQL reports a `healthy` status.
 
-```bash
+## 4. Create a Python virtual environment
+
+Create the virtual environment:
+
+```powershell
+python -m venv venv
+```
+
+Activate it:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks script execution, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+Then activate the environment again:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+## 5. Install dependencies
+
+Upgrade pip:
+
+```powershell
+python -m pip install --upgrade pip
+```
+
+Install project dependencies:
+
+```powershell
+pip install -r requirements.txt
+```
+
+## 6. Run Anatapp
+
+Start the FastAPI server:
+
+```powershell
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+When startup is complete, open the API documentation:
+
+- **Swagger UI:** http://127.0.0.1:8000/docs
+- **ReDoc:** http://127.0.0.1:8000/redoc
+
+You can now interact with Anatapp through the API.
+
+## Stopping Anatapp
+
+Stop the FastAPI server by pressing `Ctrl + C` in its terminal.
+
+Stop the PostgreSQL container:
+
+```powershell
 docker compose down
 ```
 
-Start it again:
+Your PostgreSQL data is stored in a Docker volume and will be preserved when containers are stopped.
 
-```bash
-docker compose up -d
+To start PostgreSQL again:
+
+```powershell
+docker compose up -d db
 ```
 
-Rebuild the application after changing source code:
+# Database Configuration
 
-```bash
-docker compose up --build -d
-```
+PostgreSQL runs inside Docker, while FastAPI runs locally on your machine.
 
-**Database persistence:** PostgreSQL data is stored in the `postgres_data` Docker volume. Running `docker compose down` does not delete this data.
+The application connects to PostgreSQL through the published host port.
 
-Do not run `docker compose down -v` unless you intentionally want to delete the database volume and all data stored in it.
+Default configuration:
 
-## Database Configuration
-
-PostgreSQL runs inside the Docker Compose network.
-
-The application connects to the database using the service hostname `db` and internal port `5432`.
-
-The default internal configuration is:
-
-| Setting | Value |
+| Setting | Default value |
 |---|---|
-| Database | `anatapp` |
-| User | `anatapp` |
-| Host inside Docker | `db` |
-| Port inside Docker | `5432` |
-| Password | Automatically configured |
+| Database host | `127.0.0.1` |
+| Database port | `5432` |
+| Database name | `anatapp` |
+| Database user | `anatapp` |
+| Database password | Configured in `.env` |
 
-The database port is not published to the host machine. The database is intended to be accessed by the Anatapp container.
+The database is initialized automatically by Docker when its data volume is created for the first time.
 
-You can optionally override the default internal password by setting `ANATAPP_DB_PASSWORD` in `.env`. This is not required for the standard local setup.
+**Important:** Changing database credentials in `.env` does not automatically update credentials inside an already initialized PostgreSQL volume.
 
-## Troubleshooting
+# Docker Commands
 
-### Application does not start
+Check container status:
 
-Check the application logs:
-
-```bash
-docker compose logs --tail=100 server
-```
-
-### PostgreSQL is not ready
-
-Check the database logs:
-
-```bash
-docker compose logs --tail=100 db
-```
-
-Check service status:
-
-```bash
+```powershell
 docker compose ps
 ```
 
-The application waits for PostgreSQL to pass its health check before starting.
+View PostgreSQL logs:
+
+```powershell
+docker compose logs -f db
+```
+
+Stop containers:
+
+```powershell
+docker compose down
+```
+
+Start PostgreSQL:
+
+```powershell
+docker compose up -d db
+```
+
+**Database persistence:** PostgreSQL data is stored in the `postgres_data` Docker volume.
+
+Do not run `docker compose down -v` unless you intentionally want to delete the database volume and all data stored in it.
+
+# Troubleshooting
+
+### PostgreSQL connection refused
+
+Make sure Docker Desktop is running and PostgreSQL is healthy:
+
+```powershell
+docker compose ps
+```
+
+Check that `DB_HOST` and `DB_PORT` in `.env` match the host and published port configured in `compose.yaml`.
+
+### Password authentication failed
+
+Check that `DB_USER`, `DB_PASSWORD`, and `DB_NAME` match the credentials used when the PostgreSQL volume was initially created.
 
 ### Port 8000 is already in use
 
 Another application may already be using port `8000`.
 
-Change the host-side port mapping in `compose.yaml`, for example:
+You can start Anatapp on another port:
 
-```yaml
-ports:
-  - "127.0.0.1:8001:8000"
+```powershell
+uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
 Then open:
@@ -229,12 +269,12 @@ http://127.0.0.1:8001/docs
 Check that:
 
 - `AI_API_KEY` is present in `.env`.
-- The key is valid.
-- The configured AI API endpoint supports the model used by Anatapp.
+- Your API key is valid.
+- Your AI provider supports the configured endpoint and model.
 
 The AI endpoint and model are configured in `ai/ai.py`.
 
-## Project Structure
+# Project Structure
 
 ```text
 Anatapp/
@@ -258,7 +298,7 @@ Anatapp/
 └── README.md
 ```
 
-## Project Vision
+# Project Vision
 
 The goal of Anatapp is to make website data monitoring accessible to everyone.
 
@@ -266,6 +306,6 @@ Developers can use it as a flexible data extraction tool, while businesses and m
 
 **One URL. One prompt. Any data worth monitoring.**
 
-## License
+# License
 
 This project is licensed under the MIT License. See `LICENSE` for details.
