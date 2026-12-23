@@ -32,3 +32,4 @@ class LimitSchema(BaseModel):
 
 class EntityIdSchema(BaseModel):
     id: int
+

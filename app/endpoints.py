@@ -190,9 +190,9 @@ async def fixed_entity(session: SessionDep, limit: LimitSchema):
         "New_histories": histories
     }
 
-@router.delete("/delete_entity", tags=["For User"])
-async def delete_entity(ent_id: EntityIdSchema, session: SessionDep):
-    entity = await session.scalar(select(Entity).where(Entity.id == ent_id.id))
+@router.delete("/delete_entity/{entity_id}", tags=["For User"])
+async def delete_entity(entity_id, session: SessionDep):
+    entity = await session.scalar(select(Entity).where(Entity.id == entity_id.id))
     if not entity:
         raise HTTPException(status_code=404, detail="Entity не найдена")
     await session.delete(entity)
@@ -200,5 +200,36 @@ async def delete_entity(ent_id: EntityIdSchema, session: SessionDep):
 
     return {
         "status": "ok",
-        "final": f"Entity {ent_id} успешно удалена"
+        "final": f"Entity {entity_id} успешно удалена"
+    }
+
+
+
+@router.patch("/update_url_and_prompt/{entity_id}")
+async def update_url_and_prompt(
+    q: Question,
+    sess: SessionDep,
+    entity_id: int
+):
+    entity = await sess.scalar(
+        select(Entity)
+        .options(selectinload(Entity.guide))
+        .where(Entity.id == entity_id)
+    )
+
+    if not entity:
+        raise HTTPException(status_code=404, detail="Entity not found")
+
+    entity.title = q.title
+    entity.guide.url = str(q.url)
+    entity.guide.text_in_prompt = q.text
+
+    await sess.commit()
+
+    return {
+        "message": "Entity and Guide updated successfully",
+        "entity_id": entity.id,
+        "title": entity.title,
+        "url": entity.guide.url,
+        "text_in_prompt": entity.guide.text_in_prompt
     }
