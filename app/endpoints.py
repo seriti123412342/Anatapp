@@ -104,13 +104,34 @@ async def update_entity(session: SessionDep, entity_id: int):
     
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
-        page = browser.contexts[0].pages[0]
+       
         new_entity = await update_entity_from_url(ques, session, browser, entity, False)
+        data, is_broken = await extract_data(entity.guide, browser)
+
         await browser.close()
+    history = EntityData(entity_id=entity.id, fields=data, entity=entity)
+
+    session.add(history)
+    await session.commit()
 
     return {
-        "new_entity": new_entity,
+    "new_entity": {
+        "id": new_entity.id,
+        "title": new_entity.title,
+        "fields": new_entity.fields,
+        "guide": {
+            "url": new_entity.guide.url,
+            "selectors": new_entity.guide.selectors,
+            "text_in_prompt": new_entity.guide.text_in_prompt
+        }
+    },
+    "history": {
+        "id": history.id,
+        "fields": history.fields,
+        "created_at": history.created_at.isoformat()
+            if history.created_at else None
     }
+}
 
 
 @router.get("/get_entity/{entity_id}", tags=["For Dev"])
@@ -179,7 +200,9 @@ async def fixed_entity(session: SessionDep, limit: LimitSchema):
 
 
             data, is_broken = await extract_data(guide, browser)
-            histories.append(data)
+            history = EntityData(entity_id=new_item.id, fields=data, entity=new_item)
+
+            histories.append(history)
 
     session.add_all(histories)
     await session.commit()
