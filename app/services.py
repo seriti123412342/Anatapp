@@ -257,7 +257,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
 
 async def extract_all(entities, browser, limit=5):
-    sem = asyncio.Semaphore(limit)          # не больше 5 вкладок одновременно
+    sem = asyncio.Semaphore(limit)         
 
     async def one(item):
         async with sem:
@@ -265,7 +265,7 @@ async def extract_all(entities, browser, limit=5):
                 return await extract_data(item.guide, browser)
             except Exception as e:
                 print(f"Ошибка entity {item.id}: {e}")
-                return [], True             # как «сломанный» Guide
+                return [], True             #
 
     return await asyncio.gather(*(one(item) for item in entities))
 
@@ -300,13 +300,13 @@ async def update_histories(session: SessionDep, page, browser ):
     preveious_exists = 0
     result = []
     broken_ip_domains = []
-    skip_item = False
+    
 
     extracted = await extract_all(entities, browser, 5)
 
     for item, (data, is_broken) in zip(entities, extracted):
+        skip_item = False
         
-        # print(f"Обрабатывание {item.id}")
         guide = item.guide
 
         domain = get_domain(guide.url)
@@ -325,23 +325,29 @@ async def update_histories(session: SessionDep, page, browser ):
 
        
         
-
+        entity_broken = is_broken
         for field in item.fields:
+            
             value = next((x["value"] for x in data if x["key"] == field["key"]), None)
-            if value is None:
-                continue   
+ 
             data_type = field["data_type"]
             if data_type == "int" and type(value) is not int:
-                is_broken = True
+                entity_broken = True
             elif data_type == "float" and not isinstance(value, (int, float)):
-                is_broken = True
+                entity_broken = True
             elif data_type == "string" and not isinstance(value, str):
-                is_broken = True
+                entity_broken = True
             
 
-            if is_broken:
+            if entity_broken:
                 problem_entities.append(item.id)
-                selectors = guide.selectors or []
+                if has_techerror(guide):
+                    broken_ip_domains.append(domain)
+                    skip_item = True
+                    break
+                
+                
+                selectors = guide.selectors
 
                 if isinstance(selectors, dict):
                     selectors = [
@@ -397,10 +403,7 @@ async def update_histories(session: SessionDep, page, browser ):
                 item = new_item
 
 
-                if has_techerror(guide):
-                    broken_ip_domains.append(domain)
-                    skip_item = True
-                    break
+
 
                 data, is_broken = await extract_data(guide, browser)
 
