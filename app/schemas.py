@@ -33,3 +33,11 @@ class LimitSchema(BaseModel):
 class EntityIdSchema(BaseModel):
     id: int
 
+
+from enum import Enum
+
+class HistoryPeriod(str, Enum):
+    day = "day"
+    week = "week"
+    month = "month"
+    all = "all"

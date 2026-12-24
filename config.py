@@ -5,10 +5,10 @@ from sqlalchemy.engine import URL
 class Settings(BaseSettings):
     ai_api_key: str
 
-    db_host: str = "db"
-    db_port: int = 5432
-    db_name: str = "anatapp"
-    db_user: str = "anatapp"
+    db_host: str
+    db_port: int
+    db_name: str 
+    db_user: str 
     db_password: str
     base_url: str
     model_config = SettingsConfigDict(

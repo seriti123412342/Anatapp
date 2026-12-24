@@ -1,29 +1,24 @@
 from unittest import result
-from fastapi import FastAPI, HTTPException, APIRouter, Depends, Request
+from fastapi import FastAPI, HTTPException, APIRouter, Request
 from ai.ai import *
 from app.schemas import  Question
-from db.db import setup_database, SessionDep, BrowserDep
+from db.db import  SessionDep, BrowserDep
 from sqlalchemy import select
-from typing import List
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
-from sqlalchemy import cast
 from sqlalchemy.dialects.postgresql import JSONB
 from db.models import *
-from patchright.async_api import Browser, async_playwright
+from patchright.async_api import async_playwright
 from ai.ai_prompts import *
-from .services import *
+from app.services import *
+from app.entity_services import *
 import time
 from seleniumbase import sb_cdp
-from urllib.parse import urlparse
 import httpx
-from bs4 import BeautifulSoup
 import re
-
-
+from sqlalchemy import cast
+from browser import endpoint_url
 router = APIRouter()
-sb = sb_cdp.Chrome()
-endpoint_url = sb.get_endpoint_url()
+
 
 
 
@@ -45,48 +40,6 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
 
 
 
-@router.post("/update_histories", tags=["For User"])
-async def update_history(session: SessionDep, request: Request):
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(endpoint_url)
-        page = browser.contexts[0].pages[0]
-
-        result, histories, preveious_exists, problem_entities = await update_histories(session, page, browser)
-        await browser.close()
-
-    session.add_all(histories)
-    await session.commit()
-
-    if preveious_exists > 0:        
-        return {"result": result,
-                "histories": histories,
-                 "problem_entities": problem_entities}
-    
-    return {"histories": histories, "problem_entities": problem_entities}
-    
-
-@router.post("/update_one_history/{entity_id}", tags=["For User"])
-async def update_one_history(session: SessionDep, entity_id: int):
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(endpoint_url)
-
-        context = browser.contexts[0]
-        page = await context.new_page()
-
-        try:
-            result, histories, no_changed_history = await update_one_history_serv(session, entity_id, browser)
-        finally:
-            await page.close()
-        await browser.close()
-
-    session.add_all(histories)
-    await session.commit()
-
-    return {
-        "histories": histories,
-        "no_changed_history": no_changed_history,
-        "result": result,
-    }
 
 
 @router.post("/update_entity/{entity_id}", tags=["For User"])
@@ -213,6 +166,7 @@ async def fixed_entity(session: SessionDep, limit: LimitSchema):
         "New_histories": histories
     }
 
+
 @router.delete("/delete_entity/{entity_id}", tags=["For User"])
 async def delete_entity(entity_id, session: SessionDep):
     entity = await session.scalar(select(Entity).where(Entity.id == entity_id.id))
@@ -225,6 +179,7 @@ async def delete_entity(entity_id, session: SessionDep):
         "status": "ok",
         "final": f"Entity {entity_id} успешно удалена"
     }
+
 
 
 

@@ -1,5 +1,0 @@
-spring:
-  datasoutce:
-    url: jsbc:postgresql://db:5432?example
-    username: postgres
-    password: ${DB_PASSWORD}

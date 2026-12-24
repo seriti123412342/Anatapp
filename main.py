@@ -2,6 +2,7 @@ import asyncio
 import sys
 from contextlib import asynccontextmanager
 
+
 from fastapi import FastAPI
 
 if sys.platform == "win32":
@@ -10,7 +11,7 @@ if sys.platform == "win32":
     )
 
 from db.db import setup_database, close_database
-from app import endpoints
+from routers import entities, histories
 
 
 @asynccontextmanager
@@ -30,4 +31,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(endpoints.router)
+
+app.include_router(entities.router)
+app.include_router(histories.router)

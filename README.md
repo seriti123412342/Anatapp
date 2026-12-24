@@ -19,6 +19,8 @@ You don't need to manually write parsing scripts or CSS selectors.
 
 ![Anatapp Demo](assets/demo.gif)
 
+## Who Is Anatapp For?
+
 ### Developers
 - Extract structured data from websites.
 - Monitor changes in website content.
@@ -60,9 +62,8 @@ You don't need to manually write parsing scripts or CSS selectors.
 ## Requirements
 
 - Git
-- Python 3.13+
 - Docker Desktop with Docker Compose
-- An AI API key compatible with the AI endpoint configured in `ai/ai.py`
+- An AI API key compatible with the provider configured in `ai/ai.py`
 
 ## 1. Clone the repository
 
@@ -73,241 +74,240 @@ cd Anatap
 
 ## 2. Configure environment variables
 
-Copy the example environment file:
+Create your own environment file from the example:
+
+**Windows (PowerShell):**
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Open `.env` and configure your environment variables.
+**Linux / macOS:**
 
-**Required setting:**
-
-- `AI_API_KEY` — your AI provider API key.
-- `BASE_URL` - your base_url with AI API key.
-
-**Optional database settings:**
-
-- `DB_HOST` — database host. Default: `127.0.0.1`.
-- `DB_PORT` — database port. Default: `5432`.
-- `DB_NAME` — database name. Default: `anatapp`.
-- `DB_USER` — database username. Default: `anatapp`.
-- `DB_PASSWORD` — database password.
-
-You only need to provide `AI_API_KEY` if you want to use the default database configuration. All other settings can be customized if needed.
-
-### Configuration Example
-
-Create a `.env` file in the project root directory and configure your environment variables in the following order:
-
-1. Set your `AI_API_KEY`.
-2. Set your `BASE_URL` to the base URL of your AI provider's API.
-3. Configure the database settings if you don't want to use the default values.
-
-Your `.env` file should look like this:
-
-```env
-AI_API_KEY=your_ai_api_key
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_NAME=anatapp
-DB_USER=anatapp
-DB_PASSWORD=your_database_password
-BASE_URL=https://your-ai-provider.com/v1
+```bash
+cp .env.example .env
 ```
 
-**Important:** Replace the example API key, base URL, and database password with your actual values. Make sure the database credentials match your PostgreSQL configuration.
+Open `.env` and configure your settings.
 
-If you use the default database configuration, you only need to provide `AI_API_KEY` and `BASE_URL`.
+### Environment variables
 
-## 3. Start PostgreSQL
+| Variable | Description |
+|---|---|
+| `AI_API_KEY` | API key for your AI provider |
+| `BASE_URL` | Base URL of your AI provider |
+| `DB_NAME` | PostgreSQL database name |
+| `DB_USER` | PostgreSQL username |
+| `DB_PASSWORD` | PostgreSQL user's password |
+| `DB_HOST` | Database hostname |
+| `DB_PORT` | Database port |
+
+### Configuration example
+
+```env
+# AI configuration
+AI_API_KEY=your_ai_api_key
+BASE_URL=https://your-ai-provider.com/v1
+
+# PostgreSQL configuration
+DB_NAME=anatapp
+DB_USER=anatapp
+DB_PASSWORD=replace_with_a_strong_password
+DB_HOST=db
+DB_PORT=5432
+```
+
+Replace the example values with your own credentials.
+
+**Important:** Use a strong, unique database password. Never commit your `.env` file to Git.
+
+## 3. Start Anatapp with Docker
 
 Make sure Docker Desktop is running.
 
-Start the PostgreSQL container:
+From the project root, execute:
 
 ```powershell
-docker compose up -d db
-docker compose up -d --build
+docker compose --env-file .env -f docker/compose.yaml up -d --build
 ```
 
+Docker Compose will:
 
+- Download the PostgreSQL image.
+- Create a PostgreSQL container.
+- Initialize a new database.
+- Automatically create the PostgreSQL user specified in your environment variables.
+- Set the user's password.
+- Build the Anatapp application image.
+- Start the application after PostgreSQL becomes healthy.
 
-Wait until PostgreSQL reports a `healthy` status.
+You do not need to create the PostgreSQL user manually.
 
-## 4. Create a Python virtual environment
+### How database initialization works
 
-Create the virtual environment:
+The PostgreSQL Docker image uses the following variables during its first initialization:
+
+- `POSTGRES_DB` — database name.
+- `POSTGRES_USER` — database username.
+- `POSTGRES_PASSWORD` — database password.
+
+These values should be connected to `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in your Compose configuration.
+
+PostgreSQL initializes these credentials when its data directory is empty.
+
+Changing credentials in `.env` does not automatically modify an existing PostgreSQL database or user.
+
+## 4. Apply database migrations
+
+After the application container has started, apply Alembic migrations:
 
 ```powershell
-python -m venv venv
+docker compose --env-file .env -f docker/compose.yaml exec server alembic upgrade head
 ```
 
-Activate it:
+This creates or updates the database tables according to the project's migration history.
+
+## 5. Verify the installation
+
+Check container status:
 
 ```powershell
-.\venv\Scripts\Activate.ps1
+docker compose --env-file .env -f docker/compose.yaml ps
 ```
 
-If PowerShell blocks script execution, run:
+Open the API documentation:
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-```
-
-Then activate the environment again:
-
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-## 5. Install dependencies
-
-Upgrade pip:
-
-```powershell
-python -m pip install --upgrade pip
-```
-
-Install project dependencies:
-
-```powershell
-pip install -r requirements.txt
-```
-
-## 6. Run Anatapp
-
-Start the FastAPI server:
-
-```powershell
-uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-When startup is complete, open the API documentation:
-
-- **Swagger UI:** http://127.0.0.1:8000/docs
-- **ReDoc:** http://127.0.0.1:8000/redoc
+- **Swagger UI:** http://localhost:8000/docs
+- **ReDoc:** http://localhost:8000/redoc
 
 You can now interact with Anatapp through the API.
-Creating Your First Entity
 
-To create your first monitoring entity, use the create_entity endpoint.
+# Creating Your First Entity
 
-Fill in the following fields:
+To create your first monitoring entity, use the `create_entity` endpoint.
 
-text — describe what information you want to monitor. For example: "Track the price of this product".
+Provide the following fields:
 
-url — provide the URL of the webpage containing the information you want to track.
+- `text` — describe what information you want to monitor.
+- `url` — URL of the webpage containing the information.
+- `title` — name of your monitoring entity.
 
-title — enter a name for your entity. For example: "iPhone 16 Price".
+### Example
 
-Example
-
+```json
 {
   "text": "Track the price of this product",
   "url": "https://example.com/product",
   "title": "iPhone 16 Price"
 }
+```
 
 Anatapp will analyze the webpage, generate extraction instructions using AI, and create an entity for monitoring the requested information.
 
-## Stopping Anatapp
+# Docker Commands
 
-Stop the FastAPI server by pressing `Ctrl + C` in its terminal.
+Run these commands from the project root.
 
-Stop the PostgreSQL container:
-
-```powershell
-docker compose down
-```
-
-Your PostgreSQL data is stored in a Docker volume and will be preserved when containers are stopped.
-
-To start PostgreSQL again:
+### Check container status
 
 ```powershell
-docker compose up -d db
+docker compose --env-file .env -f docker/compose.yaml ps
 ```
+
+### View application logs
+
+```powershell
+docker compose --env-file .env -f docker/compose.yaml logs -f server
+```
+
+### View PostgreSQL logs
+
+```powershell
+docker compose --env-file .env -f docker/compose.yaml logs -f db
+```
+
+### Stop Anatapp
+
+```powershell
+docker compose --env-file .env -f docker/compose.yaml down
+```
+
+Stopping containers does not delete database data.
+
+### Start Anatapp again
+
+```powershell
+docker compose --env-file .env -f docker/compose.yaml up -d
+```
+
+### Delete containers and database data
+
+```powershell
+docker compose --env-file .env -f docker/compose.yaml down -v
+```
+
+**Warning:** The `-v` option deletes the PostgreSQL data volume and all data stored in it. The next startup will initialize a new database and create a new PostgreSQL user using the current environment variables.
 
 # Database Configuration
 
-PostgreSQL runs inside Docker, while FastAPI runs locally on your machine.
+PostgreSQL runs inside Docker alongside the Anatapp application.
 
-The application connects to PostgreSQL through the published host port.
-
-Default configuration:
+The application connects to PostgreSQL using the Docker Compose service hostname.
 
 | Setting | Default value |
 |---|---|
-| Database host | `127.0.0.1` |
+| Database host | `db` |
 | Database port | `5432` |
 | Database name | `anatapp` |
 | Database user | `anatapp` |
-| Database password | Configured in `.env` |
+| Database password | Defined in `.env` |
 
-The database is initialized automatically by Docker when its data volume is created for the first time.
+PostgreSQL data is stored in a persistent Docker volume.
 
-**Important:** Changing database credentials in `.env` does not automatically update credentials inside an already initialized PostgreSQL volume.
+The database user and database are automatically created during the first initialization of an empty volume.
 
-# Docker Commands
+**Important:** If you change `DB_USER`, `DB_PASSWORD`, or `DB_NAME` after the database has already been initialized, PostgreSQL will not automatically update the existing credentials.
 
-Check container status:
-
-```powershell
-docker compose ps
-```
-
-View PostgreSQL logs:
-
-```powershell
-docker compose logs -f db
-```
-
-Stop containers:
-
-```powershell
-docker compose down
-```
-
-Start PostgreSQL:
-
-```powershell
-docker compose up -d db
-```
-
-**Database persistence:** PostgreSQL data is stored in the `postgres_data` Docker volume.
-
-Do not run `docker compose down -v` unless you intentionally want to delete the database volume and all data stored in it.
+To initialize a completely new database, remove the existing database volume with `docker compose down -v`. This permanently deletes its data.
 
 # Troubleshooting
 
 ### PostgreSQL connection refused
 
-Make sure Docker Desktop is running and PostgreSQL is healthy:
+Check that Docker Desktop is running:
 
 ```powershell
-docker compose ps
+docker compose --env-file .env -f docker/compose.yaml ps
 ```
 
-Check that `DB_HOST` and `DB_PORT` in `.env` match the host and published port configured in `compose.yaml`.
+Make sure PostgreSQL has a `healthy` status.
+
+Check that `DB_HOST=db` is used when the application runs inside Docker.
 
 ### Password authentication failed
 
-Check that `DB_USER`, `DB_PASSWORD`, and `DB_NAME` match the credentials used when the PostgreSQL volume was initially created.
+Check that the following variables match the credentials used during the initial PostgreSQL initialization:
+
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_NAME`
+
+Remember that changing `.env` does not update an existing PostgreSQL volume.
 
 ### Port 8000 is already in use
 
 Another application may already be using port `8000`.
 
-You can start Anatapp on another port:
+Change the host-side port mapping in `docker/compose.yaml`, for example:
 
-```powershell
-uvicorn main:app --host 127.0.0.1 --port 8001
+```yaml
+ports:
+  - "8001:8000"
 ```
 
 Then open:
 
-http://127.0.0.1:8001/docs
+http://localhost:8001/docs
 
 ### AI requests fail
 
@@ -315,7 +315,8 @@ Check that:
 
 - `AI_API_KEY` is present in `.env`.
 - Your API key is valid.
-- Your AI provider supports the configured endpoint and model.
+- `BASE_URL` points to the correct AI API endpoint.
+- Your provider supports the configured model.
 
 The AI endpoint and model are configured in `ai/ai.py`.
 
@@ -328,16 +329,11 @@ Anatapp/
 ├── alembic/
 │   ├── versions/
 │   └── env.py
+├── docker/
+│   ├── compose.yaml
+│   └── Dockerfile
 ├── main.py
-├── endpoints.py
-├── services.py
-├── models.py
-├── schemas.py
-├── db.py
-├── config.py
 ├── requirements.txt
-├── Dockerfile
-├── compose.yaml
 ├── .dockerignore
 ├── .env.example
 └── README.md
