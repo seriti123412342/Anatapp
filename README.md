@@ -15,7 +15,9 @@ You don't need to manually write parsing scripts or CSS selectors.
 - **Parser recovery** — regenerate extraction instructions when a website changes.
 - **Custom monitoring tasks** — choose what to track using a prompt.
 
-## Use Cases
+## Demo
+
+![Anatapp Demo](assets/demo.gif)
 
 ### Developers
 - Extract structured data from websites.
