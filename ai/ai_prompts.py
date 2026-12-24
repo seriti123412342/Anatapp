@@ -1,4 +1,3 @@
-
 def create_entity_prompt(html, data):
     return f"""
 You are an AI assistant that generates extraction instructions for a website monitoring system.

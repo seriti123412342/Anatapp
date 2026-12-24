@@ -19,7 +19,7 @@ async def check_models():
 
 async def ask_ai(question: str):
     response = await client.chat.completions.create(
-        model="claude-sonnet-5",
+        model="deepseek-4-1",
         messages=[
             {"role": "user", "content": question}
         ],
@@ -27,7 +27,7 @@ async def ask_ai(question: str):
     )
 
     content = response.choices[0].message.content
-
+    print(content)
     if not content:
         raise ValueError("AI вернул пустой ответ")
 
