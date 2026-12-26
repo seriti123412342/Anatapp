@@ -20,7 +20,7 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
     
     await page.goto(url, wait_until="domcontentloaded", timeout=30000)
 
-    await page.wait_for_timeout(3000)
+    await page.wait_for_timeout(5000)
 
     html = await page.locator("body").inner_html()
 

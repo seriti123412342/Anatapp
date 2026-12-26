@@ -14,5 +14,6 @@ async def parse_some_url(url: str, selector: str):
 
         return html
 
-result = asyncio.run(parse_some_url("https://funpay.com/lots/offer?id=85562246", ".payment-method .payment-value"))
-print(result)
+# result = asyncio.run(parse_some_url("https://ru.investing.com/equities/anthropic", "div[class*=\"text-5xl/9\"][class*=\"font-bold\"][class*=\"text-[#232526]\"]"))
+# print(result)
+

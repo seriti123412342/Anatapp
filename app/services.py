@@ -197,6 +197,8 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     print("now_ai_works")
     result = await ask_ai(create_entity_prompt(html, ques))
     print("ai_finaled")
+
+    wanna_change = result["think_wanna_change"]
     entity_to_update.fields = result["fields"]
 
     if cangetnull is False:
@@ -212,7 +214,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
     await session.refresh(entity_to_update)
     await session.refresh(entity_to_update.guide)
 
-    return entity_to_update
+    return entity_to_update, wanna_change
 
 
 

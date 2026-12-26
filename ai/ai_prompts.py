@@ -21,6 +21,12 @@ PAGE HTML:
 - Never use generic or unverified selectors.
 - If the element cannot be found or verified, return selector: null.
 - Never replace missing data with a similar value from another element.
+If a numeric value is displayed using animated digits, where each digit is represented by a separate DOM element, inspect the elements' attributes and CSS properties. If the current digit is specified through a CSS custom property (for example, `--current`), use it to reconstruct the complete number in the correct order.
+
+Do not concatenate the text content of all child elements if they contain all possible digits (0–9) rather than only the currently displayed digits.
+
+
+Never assume that a value represents a different metric (such as an index closing price instead of the latest trade price) unless this distinction is explicitly supported by the provided HTML. Do not invent explanations to justify a selected value. Verify that the selected element contains the exact requested metric. If the HTML does not provide enough information to distinguish between multiple values, return a null selector.
 
 When multiple similar elements exist (especially in online stores):
 - Inspect all relevant elements and their surrounding HTML.
@@ -197,7 +203,38 @@ Use exactly this structure:
             "explanation": "Описание на языке пользователя"
         }}
     ]
+    "think_wanna_change": true
 }}
+DECISION: SHOULD EXTRACTION RULES BE UPDATED?
+
+Analyze the extraction failure and determine whether regenerating the selectors and extraction instructions is likely to solve the problem.
+
+Return think_wanna_change as a boolean:
+
+true — The website structure has changed, the existing selectors are outdated or incorrect, or the extraction logic needs to be adjusted. A new extraction configuration is likely to solve the problem.
+
+false — Regenerating selectors is unlikely to solve the problem.
+
+Return false for situations such as:
+
+The website is temporarily unavailable or experiencing server errors.
+
+The website blocks automated requests, requires CAPTCHA, or displays an IP/VPN/access restriction page.
+
+The website returns incomplete data due to a temporary loading or network problem.
+
+The requested information is genuinely unavailable, and changing selectors would not help.
+
+The available HTML does not contain enough information to generate reliable extraction rules.
+
+Do not request a new extraction configuration simply because a value is null. First determine why the value is missing.
+
+Do not repeatedly regenerate identical selectors when the underlying problem cannot be fixed by changing extraction rules.
+
+Only return true when there is a reasonable, evidence-based expectation that changing the extraction configuration will fix the problem.
+
+Do not invent the cause of a failure. Base your decision only on the provided HTML, extraction results, and available error information.
+
 
 STRICT REQUIREMENTS:
 - Every selector key must exactly match a field key.

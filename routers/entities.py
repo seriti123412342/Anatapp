@@ -168,8 +168,8 @@ async def fixed_entity(session: SessionDep, limit: LimitSchema):
 
 
 @router.delete("/delete_entity/{entity_id}", tags=["For User"])
-async def delete_entity(entity_id, session: SessionDep):
-    entity = await session.scalar(select(Entity).where(Entity.id == entity_id.id))
+async def delete_entity(entity_id: int, session: SessionDep):
+    entity = await session.scalar(select(Entity).where(Entity.id == entity_id))
     if not entity:
         raise HTTPException(status_code=404, detail="Entity не найдена")
     await session.delete(entity)

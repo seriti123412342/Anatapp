@@ -40,6 +40,7 @@ async def update_histories(session: SessionDep, page, browser ):
 
         domain = get_domain(guide.url)
         if domain in broken_ip_domains:
+            problem_entities.append(item.id)
             continue
 
             
@@ -56,6 +57,7 @@ async def update_histories(session: SessionDep, page, browser ):
         
         entity_broken = is_broken
         for field in item.fields:
+            difference_type = ""
             final = ""
             value = next((x["value"] for x in data if x["key"] == field["key"]), None)
  
@@ -112,14 +114,18 @@ async def update_histories(session: SessionDep, page, browser ):
                     title=item.title,
                 )
 
-                new_item = await update_entity_from_url(
+                new_item, need_to_change = await update_entity_from_url(
                     ques=ques,
                     session=session,
                     browser=browser,
                     entity_to_update=item,
                     cangetnull=True
                 )
-
+                if need_to_change is False:
+                    broken_ip_domains.append(domain)
+                    skip_item = True
+                    break
+                                
                 guide = new_item.guide
                 item = new_item
 
@@ -156,17 +162,20 @@ async def update_histories(session: SessionDep, page, browser ):
                         histories.append(history)
 
                     differences = new_value - old_value
+                    if differences > 0:
+                        difference_type = "+"
+        
                     
                     result.append({
-                            "entity_id": item.id,
-                            "key": field["key"],
-                            "entity_title": item.title,
-                            "url": guide.url,
-                            "history_value": new_value,
-                            "differences": differences,
-                            "final": f"Ваши данные изменились на {differences} за последнее обновление"
-                            })
-                
+                    "entity_id": item.id,
+                    "key": field["key"],
+                    "entity_title": item.title,
+                    "url": guide.url,
+                    "history_value": new_value,
+                    "differences": differences,
+                    "final": f"Ваши данные изменились на {difference_type}{differences} за последнее обновление"
+                    })
+            
                 elif field["data_type"] in ["string", "str"]:
                     
                     
