@@ -10,13 +10,13 @@ if sys.platform == "win32":
         asyncio.WindowsProactorEventLoopPolicy()
     )
 
-from db.db import setup_database, close_database
+from db.db import close_database
 from routers import entities, histories
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await setup_database()
+    # await setup_database()
 
     try:
         yield

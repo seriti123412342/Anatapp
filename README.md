@@ -48,14 +48,14 @@ You don't need to manually write parsing scripts or CSS selectors.
 
 ## Tech Stack
 
-- Python
+- Python 3.13
 - FastAPI
-- SQLAlchemy
-- PostgreSQL
+- SQLAlchemy (async)
+- PostgreSQL 15
 - Alembic
 - Playwright / Patchright
 - AI API
-- Docker
+- Docker Compose
 
 # Getting Started
 
@@ -97,8 +97,8 @@ Open `.env` and configure your settings.
 | `AI_API_KEY` | API key for your AI provider |
 | `BASE_URL` | Base URL of your AI provider |
 | `DB_NAME` | PostgreSQL database name |
-| `DB_USER` | PostgreSQL username |
-| `DB_PASSWORD` | PostgreSQL user's password |
+| `POSTGRES_USER` | PostgreSQL username |
+| `POSTGRES_PASSWORD` | PostgreSQL user's password |
 | `DB_HOST` | Database hostname |
 | `DB_PORT` | Database port |
 
@@ -111,13 +111,13 @@ BASE_URL=https://your-ai-provider.com/v1
 
 # PostgreSQL configuration
 DB_NAME=anatapp
-DB_USER=anatapp
-DB_PASSWORD=replace_with_a_strong_password
+POSTGRES_USER=anatapp
+POSTGRES_PASSWORD=replace_with_a_strong_password
 DB_HOST=db
 DB_PORT=5432
 ```
 
-Replace the example values with your own credentials.
+`POSTGRES_USER`, `POSTGRES_PASSWORD` and `DB_NAME` are also used by the PostgreSQL image to initialize the database on first start.
 
 **Important:** Use a strong, unique database password. Never commit your `.env` file to Git.
 
@@ -125,7 +125,7 @@ Replace the example values with your own credentials.
 
 Make sure Docker Desktop is running.
 
-From the project root, execute:
+All Compose commands below are executed **from the project root**.
 
 ```powershell
 docker compose --env-file .env -f docker/compose.yaml up -d --build
@@ -134,10 +134,7 @@ docker compose --env-file .env -f docker/compose.yaml up -d --build
 Docker Compose will:
 
 - Download the PostgreSQL image.
-- Create a PostgreSQL container.
-- Initialize a new database.
-- Automatically create the PostgreSQL user specified in your environment variables.
-- Set the user's password.
+- Create a PostgreSQL container and initialize a new database with the user and database from your environment variables.
 - Build the Anatapp application image.
 - Start the application after PostgreSQL becomes healthy.
 
@@ -147,11 +144,9 @@ You do not need to create the PostgreSQL user manually.
 
 The PostgreSQL Docker image uses the following variables during its first initialization:
 
-- `POSTGRES_DB` — database name.
+- `POSTGRES_DB` — database name (taken from `DB_NAME`).
 - `POSTGRES_USER` — database username.
 - `POSTGRES_PASSWORD` — database password.
-
-These values should be connected to `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in your Compose configuration.
 
 PostgreSQL initializes these credentials when its data directory is empty.
 
@@ -162,10 +157,12 @@ Changing credentials in `.env` does not automatically modify an existing Postgre
 After the application container has started, apply Alembic migrations:
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml exec server alembic upgrade head
+docker compose --env-file .env -f docker/compose.yaml exec app alembic upgrade head
 ```
 
-This creates or updates the database tables according to the project's migration history.
+This creates the database tables according to the project's migration history. Do this **before** using the API — the app starts even if migrations haven't been applied yet, but API requests will fail with `relation ... does not exist` until migrations run.
+
+On every subsequent start you don't need to do anything: Alembic applies only new migrations, and already applied ones are skipped.
 
 ## 5. Verify the installation
 
@@ -217,7 +214,7 @@ docker compose --env-file .env -f docker/compose.yaml ps
 ### View application logs
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml logs -f server
+docker compose --env-file .env -f docker/compose.yaml logs -f app
 ```
 
 ### View PostgreSQL logs
@@ -246,7 +243,7 @@ docker compose --env-file .env -f docker/compose.yaml up -d
 docker compose --env-file .env -f docker/compose.yaml down -v
 ```
 
-**Warning:** The `-v` option deletes the PostgreSQL data volume and all data stored in it. The next startup will initialize a new database and create a new PostgreSQL user using the current environment variables.
+**Warning:** The `-v` option deletes the PostgreSQL data volume and all data stored in it. The next startup will initialize a new database, and you will need to re-run migrations (step 4).
 
 # Database Configuration
 
@@ -258,15 +255,13 @@ The application connects to PostgreSQL using the Docker Compose service hostname
 |---|---|
 | Database host | `db` |
 | Database port | `5432` |
-| Database name | `anatapp` |
-| Database user | `anatapp` |
-| Database password | Defined in `.env` |
+| Database name | from `DB_NAME` |
+| Database user | from `POSTGRES_USER` |
+| Database password | from `POSTGRES_PASSWORD` |
 
 PostgreSQL data is stored in a persistent Docker volume.
 
-The database user and database are automatically created during the first initialization of an empty volume.
-
-**Important:** If you change `DB_USER`, `DB_PASSWORD`, or `DB_NAME` after the database has already been initialized, PostgreSQL will not automatically update the existing credentials.
+**Important:** If you change `POSTGRES_USER`, `POSTGRES_PASSWORD`, or `DB_NAME` after the database has already been initialized, PostgreSQL will not automatically update the existing credentials.
 
 To initialize a completely new database, remove the existing database volume with `docker compose down -v`. This permanently deletes its data.
 
@@ -284,12 +279,20 @@ Make sure PostgreSQL has a `healthy` status.
 
 Check that `DB_HOST=db` is used when the application runs inside Docker.
 
+### API returns "relation ... does not exist"
+
+Database migrations haven't been applied. Run:
+
+```powershell
+docker compose --env-file .env -f docker/compose.yaml exec app alembic upgrade head
+```
+
 ### Password authentication failed
 
 Check that the following variables match the credentials used during the initial PostgreSQL initialization:
 
-- `DB_USER`
-- `DB_PASSWORD`
+- `POSTGRES_USER`
+- `POSTGRES_PASSWORD`
 - `DB_NAME`
 
 Remember that changing `.env` does not update an existing PostgreSQL volume.
@@ -320,24 +323,7 @@ Check that:
 
 The AI endpoint and model are configured in `ai/ai.py`.
 
-# Project Structure
 
-```text
-Anatapp/
-├── ai/
-│   └── ai.py
-├── alembic/
-│   ├── versions/
-│   └── env.py
-├── docker/
-│   ├── compose.yaml
-│   └── Dockerfile
-├── main.py
-├── requirements.txt
-├── .dockerignore
-├── .env.example
-└── README.md
-```
 
 # Project Vision
 

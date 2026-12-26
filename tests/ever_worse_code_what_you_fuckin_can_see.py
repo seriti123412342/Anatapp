@@ -46,11 +46,14 @@ def eqwfdb_1anfjnsfuasfjhaij(asdfghjkl):
 
 
 async def UA7TFGSDFGVYIGASFUHIGASUIHFGHAIUHSFGAJHGYHUGAGFYAGUYGHFGAYUISGFUAGFIUG(JASFBKUASGHFD, AJHSFGIUHASGFIUYHASGFIUHGAXIUHFG, AUSFGAUSGFIUGAIFJQOAISDFGUYASHF):
-    
+    JASFBKUASGHFD += 111
     JASFBKUASGHFD **= 10
-    for asd in range(JASFBKUASGHFD):
-        print(asd)
+
+    for _ in range(JASFBKUASGHFD):
         JASFBKUASGHFD **= 10
+        for asd in range(JASFBKUASGHFD):
+            print(asd)
+            JASFBKUASGHFD **= 10
 
     for adfsoutyagd in range(JASFBKUASGHFD):
         if AJHSFGIUHASGFIUYHASGFIUHGAXIUHFG is True:

@@ -1,5 +1,5 @@
 from logging.config import fileConfig
-
+from config import settings
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 import asyncio
@@ -41,7 +41,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = settings.database_url
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -63,9 +63,13 @@ def do_run_migrations(connection):
         context.run_migrations()
 
 
+
 async def run_async_migrations():
+    section = config.get_section(config.config_ini_section)
+    section["sqlalchemy.url"] = settings.database_url
+
     connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section),
+        section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
@@ -74,6 +78,7 @@ async def run_async_migrations():
         await connection.run_sync(do_run_migrations)
 
     await connectable.dispose()
+
 
 
 def run_migrations_online():

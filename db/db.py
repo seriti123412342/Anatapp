@@ -35,11 +35,6 @@ SessionDep = Annotated[
 ]
 
 
-async def setup_database():
-    async with async_engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-
-
 async def close_database():
     await async_engine.dispose()
 
