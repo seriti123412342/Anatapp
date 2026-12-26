@@ -101,7 +101,14 @@ async def extract_data(g: Guide, browser):
                     .replace(" ", "")
                 )
 
-                value = value.replace(",", ".")
+                if "," in value and "." in value:
+                    if value.rfind(",") > value.rfind("."):
+                        value = value.replace(".", "").replace(",", ".")
+                    else:
+                        value = value.replace(",", "")
+
+                elif "," in value:
+                    value = value.replace(",", ".")
 
                 found = re.search(r"\d+(?:\.\d+)?", value)
 

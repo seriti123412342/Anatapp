@@ -35,6 +35,13 @@ When multiple similar elements exist (especially in online stores):
 - Prefer the element belonging to the main product section.
 - If the correct element cannot be identified reliably, return null.
 
+
+Normalize numeric values according to the source website's locale.
+Distinguish decimal separators from thousands separators.
+For example, if "49.096" represents forty-nine thousand ninety-six,
+return 49096, not 49.096.
+Never assume that a period is a decimal separator without context.
+
 ==============================
 2. FIELDS AND DATA TYPES
 ==============================
@@ -64,6 +71,34 @@ IMPORTANT NUMERIC RULES:
 ==============================
 3. TRANSFORMS AND REGEX
 ==============================
+
+INTEGER NORMALIZATION PRIORITY:
+
+Always prefer returning the complete actual integer value instead of a decimal representation of thousands.
+
+Your primary goal is to reconstruct the original full number whenever possible.
+
+Examples:
+- "45.000" representing forty-five thousand → 45000
+- "49.096" representing forty-nine thousand ninety-six → 49096
+- "103k" → 103000
+- "45 тыс." → 45000
+
+Rules:
+1. First, inspect the website's HTML, surrounding text, attributes and number formatting conventions.
+2. Determine whether separators represent decimal fractions or thousands.
+3. If the complete original number can be reconstructed, use data_type = "int", transform the value into the complete integer, and set multiplier = 1.
+4. If the website only provides an abbreviated value (for example, "45 тыс." or "45k"), preserve the abbreviated numeric part and use the appropriate multiplier.
+5. Never return 45.000 as a float if the actual value is 45000.
+6. Never use a multiplier to compensate for an incorrect numeric transformation.
+7. Never guess when the notation is ambiguous. Use the available HTML context to determine the correct interpretation.
+
+PRIORITY:
+Complete integer value with multiplier = 1
+>
+Abbreviated integer value with the correct multiplier
+>
+Uncertain value: do not guess.
 
 - Inspect the actual element text before creating a transform.
 - A regex must capture the COMPLETE requested value, not just its first digit.
@@ -125,6 +160,20 @@ Examples:
 102k → 102000
 1.5M → 1500000
 2.5 млн → 2500000
+
+IMPORTANT:
+- Inspect the original value and its surrounding HTML.
+- Determine whether k, тыс., M, млн., B or млрд. is present.
+- If the value contains an abbreviation, the multiplier MUST match it.
+- Never use multiplier = 1 when a numeric abbreviation is explicitly present.
+- A decimal separator does not cancel an abbreviation.
+
+Examples:
+49.096k → multiplier: 1000
+49.096 тыс. → multiplier: 1000
+1.5M → multiplier: 1000000
+2.5 млн → multiplier: 1000000
+49.096 → multiplier: 1 (unless context proves otherwise)
 
 ==============================
 5. METHODS

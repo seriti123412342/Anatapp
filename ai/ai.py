@@ -19,7 +19,7 @@ async def check_models():
 
 async def ask_ai(question: str):
     response = await client.chat.completions.create(
-        model="deepseek-4-1",
+        model="claude-fable-5-1",
         messages=[
             {"role": "user", "content": question}
         ],

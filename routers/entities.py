@@ -58,7 +58,7 @@ async def update_entity(session: SessionDep, entity_id: int):
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp(endpoint_url)
        
-        new_entity = await update_entity_from_url(ques, session, browser, entity, False)
+        new_entity, wanna_change = await update_entity_from_url(ques, session, browser, entity, False)
         data, is_broken = await extract_data(entity.guide, browser)
 
         await browser.close()
@@ -137,7 +137,7 @@ async def fixed_entity(session: SessionDep, limit: LimitSchema):
 
             ques = Question(text=guide.text_in_prompt, url=guide.url, title=item.title)
 
-            new_item = await update_entity_from_url(
+            new_item, noned = await update_entity_from_url(
                 ques=ques,
                 session=session,
                 browser=browser,
