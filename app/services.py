@@ -24,7 +24,15 @@ def get_domain(url: str):
 async def extract_data(g: Guide, browser):
     result = []
     is_broken = False
-    context = browser.contexts[0]
+    context = await browser.new_context(
+    locale="en-US",
+    timezone_id="Europe/Helsinki",
+    geolocation={
+        "latitude": 60.1699,
+        "longitude": 24.9384
+    },
+    permissions=["geolocation"]
+)
 
     try:
         page = await context.new_page()

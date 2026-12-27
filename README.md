@@ -128,7 +128,7 @@ Make sure Docker Desktop is running.
 All Compose commands below are executed **from the project root**.
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml up -d --build
+docker compose --env-file .env -f docker/docker-compose.yml up -d --build
 ```
 
 Docker Compose will:
@@ -157,7 +157,7 @@ Changing credentials in `.env` does not automatically modify an existing Postgre
 After the application container has started, apply Alembic migrations:
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml exec app alembic upgrade head
+docker compose --env-file .env -f docker/docekr-compose.yml exec app alembic upgrade head
 ```
 
 This creates the database tables according to the project's migration history. Do this **before** using the API — the app starts even if migrations haven't been applied yet, but API requests will fail with `relation ... does not exist` until migrations run.
@@ -169,7 +169,7 @@ On every subsequent start you don't need to do anything: Alembic applies only ne
 Check container status:
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml ps
+docker compose --env-file .env -f docker/docekr-compose.yml ps
 ```
 
 Open the API documentation:
@@ -208,25 +208,25 @@ Run these commands from the project root.
 ### Check container status
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml ps
+docker compose --env-file .env -f docker/docker-compose.yml ps
 ```
 
 ### View application logs
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml logs -f app
+docker compose --env-file .env -f docker/docker-compose.yml logs -f app
 ```
 
 ### View PostgreSQL logs
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml logs -f db
+docker compose --env-file .env -f docker/docker-compose.yml logs -f db
 ```
 
 ### Stop Anatapp
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml down
+docker compose --env-file .env -f docker/docker-compose.yml down
 ```
 
 Stopping containers does not delete database data.
@@ -234,13 +234,13 @@ Stopping containers does not delete database data.
 ### Start Anatapp again
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml up -d
+docker compose --env-file .env -f docker/docker-compose.yml up -d
 ```
 
 ### Delete containers and database data
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml down -v
+docker compose --env-file .env -f docker/docker-compose.yml down -v
 ```
 
 **Warning:** The `-v` option deletes the PostgreSQL data volume and all data stored in it. The next startup will initialize a new database, and you will need to re-run migrations (step 4).
@@ -272,7 +272,7 @@ To initialize a completely new database, remove the existing database volume wit
 Check that Docker Desktop is running:
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml ps
+docker compose --env-file .env -f docker/docker-compose.yml ps
 ```
 
 Make sure PostgreSQL has a `healthy` status.
@@ -284,7 +284,7 @@ Check that `DB_HOST=db` is used when the application runs inside Docker.
 Database migrations haven't been applied. Run:
 
 ```powershell
-docker compose --env-file .env -f docker/compose.yaml exec app alembic upgrade head
+docker compose --env-file .env -f docker/docker-compose.yml exec app alembic upgrade head
 ```
 
 ### Password authentication failed
@@ -301,7 +301,7 @@ Remember that changing `.env` does not update an existing PostgreSQL volume.
 
 Another application may already be using port `8000`.
 
-Change the host-side port mapping in `docker/compose.yaml`, for example:
+Change the host-side port mapping in `docker/docker-compose.yml`, for example:
 
 ```yaml
 ports:
