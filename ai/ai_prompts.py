@@ -352,7 +352,7 @@ def create_entity_prompt(html, data):
                 "selector": ".product-price",
                 "method": "text",
                 "transform": null,
-                "explanation": "Описание на языке пользователя"
+                "explanation": "Description in the user’s language"
             }}
         ],
         "think_wanna_change": true

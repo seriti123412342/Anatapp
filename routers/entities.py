@@ -16,7 +16,7 @@ from seleniumbase import sb_cdp
 import httpx
 import re
 from sqlalchemy import cast
-from browser import endpoint_url
+
 router = APIRouter()
 
 
@@ -25,6 +25,7 @@ router = APIRouter()
 @router.post("/create_entity", tags=["For User"])
 async def create_entity(ques: Question, session: SessionDep, request: Request):
     async with async_playwright() as p:
+        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
         context = browser.contexts[0]
         page = await context.new_page()
@@ -43,7 +44,8 @@ async def create_entity(ques: Question, session: SessionDep, request: Request):
 
 
 @router.post("/update_entity/{entity_id}", tags=["For User"])
-async def update_entity(session: SessionDep, entity_id: int):
+async def update_entity(session: SessionDep, entity_id: int, request: Request):
+
     entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
     
     
@@ -56,12 +58,13 @@ async def update_entity(session: SessionDep, entity_id: int):
     ques = Question(text=entity.guide.text_in_prompt, url=entity.guide.url)
     
     async with async_playwright() as p:
+        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
        
         new_entity, wanna_change = await update_entity_from_url(ques, session, browser, entity, False)
         data, is_broken = await extract_data(entity.guide, browser)
 
-        await browser.close()
+        
     history = EntityData(entity_id=entity.id, fields=data, entity=entity)
 
     session.add(history)
@@ -116,7 +119,7 @@ async def get_entities(session: SessionDep):
 
 
 @router.post("/fixed_ip_problems_entity", tags=["For User"])
-async def fixed_entity(session: SessionDep, limit: LimitSchema):
+async def fixed_entity(session: SessionDep, limit: LimitSchema, request: Request):
     histories = []
     all_items = []
     blocked_domain = []
@@ -127,6 +130,7 @@ async def fixed_entity(session: SessionDep, limit: LimitSchema):
     entities = result.scalars().all()
 
     async with async_playwright() as p:
+        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
         for item in entities:
             guide = item.guide

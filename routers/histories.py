@@ -15,7 +15,7 @@ import time
 from seleniumbase import sb_cdp
 import httpx
 import re
-from browser import endpoint_url
+
 
 router = APIRouter()
 
@@ -23,20 +23,21 @@ router = APIRouter()
 
 
 @router.post("/update_histories", tags=["For User"])
-async def update_history(session: SessionDep, request: Request):
+async def update_histories(session: SessionDep, request: Request):
     async with async_playwright() as p:
+        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
         page = browser.contexts[0].pages[0]
 
-        result, histories, preveious_exists, problem_entities = await update_histories(session, page, browser)
-        await browser.close()
+        result, histories, preveious_exists, problem_entities = await update_histories_servc(session, page, browser)
+        
 
     session.add_all(histories)
     await session.commit()
 
     if preveious_exists > 0:        
         return {"result": result,
-                "histories": histories,
+                "change_histories": histories,
                  "problem_entities": problem_entities}
     
     return {"histories": histories, "problem_entities": problem_entities}
@@ -45,8 +46,9 @@ async def update_history(session: SessionDep, request: Request):
     
 
 @router.post("/update_one_history/{entity_id}", tags=["For User"])
-async def update_one_history(session: SessionDep, entity_id: int):
+async def update_one_history(session: SessionDep, entity_id: int, request: Request):
     async with async_playwright() as p:
+        endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
 
         context = browser.contexts[0]
@@ -56,7 +58,7 @@ async def update_one_history(session: SessionDep, entity_id: int):
             result, histories, no_changed_history = await update_one_history_serv(session, entity_id, browser)
         finally:
             await page.close()
-        await browser.close()
+        
 
     session.add_all(histories)
     await session.commit()

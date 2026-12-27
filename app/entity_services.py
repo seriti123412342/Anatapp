@@ -6,7 +6,7 @@ from ai.ai import ask_ai
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from urllib.parse import urlparse
-from browser import endpoint_url
+
 
 from urllib.parse import urlparse
 from fastapi import HTTPException
@@ -57,24 +57,24 @@ async def build_entity_and_history_from_url(ques: Question, session: SessionDep,
 
 
 
-async def update_entity(session: SessionDep, entity_id: int):
+# async def update_entity(session: SessionDep, entity_id: int, endpoint_url: str):
 
-    entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
+#     entity = await session.scalar(select(Entity).options(selectinload(Entity.guide)).where(Entity.id == entity_id))
     
     
-    if entity is None:
-        raise HTTPException(status_code=404, detail="Entity не найдена")
+#     if entity is None:
+#         raise HTTPException(status_code=404, detail="Entity не найдена")
 
-    if entity.guide is None:
-        raise HTTPException(status_code=404, detail="Guide не найден")
+#     if entity.guide is None:
+#         raise HTTPException(status_code=404, detail="Guide не найден")
 
-    ques = Question(text=entity.guide.text_in_prompt, url=entity.guide.url)
+#     ques = Question(text=entity.guide.text_in_prompt, url=entity.guide.url)
     
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(endpoint_url)
+#     async with async_playwright() as p:
+#         browser = await p.chromium.connect_over_cdp(endpoint_url)
        
-        new_entity = await update_entity_from_url(ques, session, browser, entity, False)
-        data, is_broken = await extract_data(entity.guide, browser)
+#         new_entity = await update_entity_from_url(ques, session, browser, entity, False)
+#         data, is_broken = await extract_data(entity.guide, browser)
 
-        await browser.close()
-    history = EntityData(entity_id=entity.id, fields=data, entity=entity)
+#         await browser.close()
+#     history = EntityData(entity_id=entity.id, fields=data, entity=entity)

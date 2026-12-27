@@ -1,7 +1,7 @@
 import asyncio
 import sys
 from contextlib import asynccontextmanager
-
+from browser import *
 
 from fastapi import FastAPI
 
@@ -16,12 +16,10 @@ from routers import entities, histories
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # await setup_database()
+    app.state.browser, app.state.endpoint_url = await create_browser()
+    yield
+    app.state.browser.stop()
 
-    try:
-        yield
-    finally:
-        await close_database()
 
 
 app = FastAPI(

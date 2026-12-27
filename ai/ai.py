@@ -19,7 +19,7 @@ async def check_models():
 
 async def ask_ai(question: str):
     response = await client.chat.completions.create(
-        model="gemini-4-argon",
+        model="deepseek-v4.1-flash",
         messages=[
             {"role": "user", "content": question}
         ],

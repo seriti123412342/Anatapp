@@ -31,6 +31,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       BASE_URL: ${BASE_URL}
     volumes:
-      - ../alembic:/app/alembic
+      - ..:/app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
 volumes:
   postgres_data:

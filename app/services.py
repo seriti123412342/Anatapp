@@ -36,10 +36,10 @@ async def extract_data(g: Guide, browser):
 
     try:
         page = await context.new_page()
-        await page.goto(g.url, wait_until="domcontentloaded", timeout=15000)
+        await page.goto(g.url, wait_until="commit", timeout=15000)
      
         
-        await page.wait_for_timeout(2000)
+        await page.wait_for_timeout(3000)
 
         for item in g.selectors:
             if "youtube.com" in page.url:
@@ -197,7 +197,7 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
     try:
         page = await context.new_page()
-        await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        await page.goto(url, wait_until="commit", timeout=30000)
 
 
         

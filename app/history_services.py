@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from .services import *
 
 
-async def update_histories(session: SessionDep, page, browser ):
+async def update_histories_servc(session: SessionDep, page, browser):
     e_d = await session.scalars(
         select(Entity)
         .options(selectinload(Entity.guide))
@@ -30,7 +30,7 @@ async def update_histories(session: SessionDep, page, browser ):
     result = []
     broken_ip_domains = []
     
-
+# 
     extracted = await extract_all(entities, browser, 5)
 
     for item, (data, is_broken) in zip(entities, extracted):
