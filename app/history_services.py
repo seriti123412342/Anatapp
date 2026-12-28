@@ -214,6 +214,7 @@ async def update_histories_servc(session: SessionDep, page, browser):
 
 
 async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
+    print("що")
     histories = []
     no_changed_history = []
     result = []
@@ -247,6 +248,7 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
     history = EntityData(entity_id=entity.id, fields=data)
 
     for field in entity.fields:
+        operation = ""
         final = ""
         key = field["key"]
 
@@ -276,6 +278,8 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
                     old_value = int(old_value)
 
                 differences = new_value - old_value
+                if (new_value - old_value) > 0:
+                    operation = "+"
             else:
                 differences = new_value
 
@@ -284,7 +288,7 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
             if new_value == old_value:
                 final = "нет изменений"
             else: 
-                final = f"изменилось на {differences}"
+                final = f"изменилось на {operation}{differences}"
 
 
             result.append({

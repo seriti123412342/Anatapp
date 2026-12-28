@@ -27,7 +27,7 @@ class BookSchema(BaseModel):
     title: str
 
 class LimitSchema(BaseModel):
-    limit: int
+    limit: int = 10
 
 
 class EntityIdSchema(BaseModel):

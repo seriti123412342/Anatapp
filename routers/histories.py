@@ -50,14 +50,9 @@ async def update_one_history(session: SessionDep, entity_id: int, request: Reque
     async with async_playwright() as p:
         endpoint_url = request.app.state.endpoint_url
         browser = await p.chromium.connect_over_cdp(endpoint_url)
-
-        context = browser.contexts[0]
-        page = await context.new_page()
-
-        try:
-            result, histories, no_changed_history = await update_one_history_serv(session, entity_id, browser)
-        finally:
-            await page.close()
+   
+        result, histories, no_changed_history = await update_one_history_serv(session, entity_id, browser)
+        
         
 
     session.add_all(histories)
