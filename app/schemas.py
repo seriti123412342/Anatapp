@@ -41,3 +41,15 @@ class HistoryPeriod(str, Enum):
     week = "week"
     month = "month"
     all = "all"
+
+class QuestionType(str, Enum):
+    url = "url"
+    text = "text"
+    title = "title"
+    all = "all"
+
+
+class UpdateQuestion(BaseModel):
+    title: str | None = None
+    url: HttpUrl | None = None
+    text: str | None = None

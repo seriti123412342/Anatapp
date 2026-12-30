@@ -282,7 +282,7 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
             if old_value != new_value:
                 changed = True
 
-            if new_value is None or old_value is None:
+            if new_value is None:
                 continue
 
             if field["data_type"] in ["float", "int", "integer"]:
@@ -321,6 +321,7 @@ async def update_one_history_serv(session: SessionDep, entity_id: int, browser):
                 "history_value": new_value,
                 "final": f"Ваша история: {new_value}"
             })
+
 
     if changed:
         histories.append(history)

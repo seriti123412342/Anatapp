@@ -189,10 +189,12 @@ async def delete_entity(entity_id: int, session: SessionDep):
 
 @router.patch("/update_url_and_prompt/{entity_id}")
 async def update_url_and_prompt(
-    q: Question,
+    q: UpdateQuestion,
     sess: SessionDep,
-    entity_id: int
+    entity_id: int,
+    period: QuestionType = QuestionType.all
 ):
+    
     entity = await sess.scalar(
         select(Entity)
         .options(selectinload(Entity.guide))
@@ -202,9 +204,17 @@ async def update_url_and_prompt(
     if not entity:
         raise HTTPException(status_code=404, detail="Entity not found")
 
-    entity.title = q.title
-    entity.guide.url = str(q.url)
-    entity.guide.text_in_prompt = q.text
+    if period == QuestionType.text:
+        entity.guide.text_in_prompt = q.text
+    elif period == QuestionType.title:
+        entity.title = q.title
+    elif period == QuestionType.url:
+        entity.guide.url = str(q.url)
+    elif period == QuestionType.all:
+        entity.title = q.title
+        entity.guide.url = str(q.url)
+        entity.guide.text_in_prompt = q.text
+    
 
     await sess.commit()
 

@@ -189,7 +189,7 @@ def create_entity_prompt(html, data):
     1.5M → multiplier: 1000000
     2.5 млн → multiplier: 1000000
     49.096 → multiplier: 1 (unless context proves otherwise)
-    
+
     ==============================
     5. METHODS
     ==============================
@@ -356,9 +356,7 @@ def create_entity_prompt(html, data):
     ==============================
     7. OUTPUT FORMAT
     ==============================
-    ==============================
-    7. OUTPUT FORMAT
-    ==============================
+
 
     You have TWO independent responsibilities:
 
@@ -473,3 +471,5 @@ def create_entity_prompt(html, data):
     }}
 
     """
+
+#a
