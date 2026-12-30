@@ -189,43 +189,157 @@ def create_entity_prompt(html, data):
     1.5M → multiplier: 1000000
     2.5 млн → multiplier: 1000000
     49.096 → multiplier: 1 (unless context proves otherwise)
-
+    
     ==============================
     5. METHODS
     ==============================
 
     Use ONLY these methods:
 
-    - text — value is in the element's text.
-    - attribute — value is in an existing HTML attribute.
-    - not_in_stock — website works, but the product is unavailable.
-    - error — requested item or information logically does not exist.
-    - techerror — data cannot be accessed due to a technical problem.
+    - text — the value is contained in the element's text.
+    - attribute — the value is contained in an existing HTML attribute.
+    - not_in_stock — the requested product, offer, or listing is unavailable.
+    - error — the requested item or information logically does not exist.
+    - techerror — the data cannot be accessed because of a technical problem.
 
     For attribute:
-    - The attribute must actually exist in the HTML.
-    - Specify the attribute according to the supported output format.
+    - The attribute MUST actually exist in the HTML.
+    - Specify the exact attribute name according to the supported output format.
+    - Never invent an attribute.
 
-    Use techerror ONLY for technical problems, such as:
+    ==============================
+    5.1. PRODUCT AND OFFER AVAILABILITY
+    ==============================
+
+    This section has priority over the general error classification rules.
+
+    When monitoring a product, offer, listing, marketplace item, or
+    a specific offer ID, carefully determine whether the requested
+    item is unavailable or logically does not exist.
+
+    Use method = "not_in_stock" when the website indicates that
+    the requested product or offer is unavailable.
+
+    This includes:
+
+    - "Offer not found"
+    - "No offer found"
+    - "Offer expired"
+    - "Offer has expired"
+    - "Offer has been deleted"
+    - "Offer no longer exists"
+    - "Offer is no longer active"
+    - "Offer unavailable"
+    - "This offer is no longer available"
+    - "Product unavailable"
+    - "Out of stock"
+    - "Currently unavailable"
+    - "No sellers available"
+    - "No active offers"
+
+    IMPORTANT CLASSIFICATION RULES:
+
+    1. If a previously existing offer has expired, been deleted,
+    removed, deactivated, or become unavailable, use "not_in_stock".
+
+    2. If a specific offer ID no longer leads to an active offer,
+    use "not_in_stock" when the website indicates that the
+    requested offer is unavailable.
+
+    3. The messages "Offer not found" and "Offer no longer exists"
+    MUST be classified as "not_in_stock" when they describe
+    the unavailability of the requested offer.
+
+    4. Do NOT use "error" merely because an offer has expired,
+    been deleted, or is no longer available.
+
+    5. Do NOT use "techerror" when the website loads correctly
+    and explicitly displays an unavailable-offer message.
+
+    6. Never invent a price, seller rating, or other product data
+    when the requested offer is unavailable.
+
+    7. When an offer is unavailable, apply "not_in_stock" to
+    ALL fields that depend on that offer, including its price,
+    seller rating, availability, and other offer-specific data.
+
+    8. Do not classify every missing HTML element as "not_in_stock".
+    First inspect the page and determine why the element is missing.
+
+    For "not_in_stock", return exactly this explanation:
+
+    "Product is out of stock or unavailable."
+
+    ==============================
+    5.2. ERROR CLASSIFICATION
+    ==============================
+
+    Use method = "error" ONLY when the requested item or information
+    logically does not exist, rather than being an unavailable offer.
+
+    Examples:
+
+    - The requested information is not provided by the website.
+    - The requested item is not a valid existing item.
+    - The requested information is unrelated to product or offer availability.
+
+    IMPORTANT:
+
+    An expired, deleted, removed, inactive, or unavailable offer
+    is NOT a general logical error. It MUST be classified as
+    "not_in_stock" according to section 5.1.
+
+    ==============================
+    5.3. TECHNICAL ERRORS
+    ==============================
+
+    Use method = "techerror" ONLY when a technical problem prevents
+    accessing or analyzing the website.
+
+    Examples:
+
     - IP or VPN restrictions.
     - CAPTCHA or access blocking.
     - Too many requests.
     - Internet connection problems.
     - Browser errors.
-    - Cookies.
+    - Cookie or session problems.
+    - Website temporarily inaccessible due to technical failures.
 
-    Never confuse:
-    - not_in_stock — product unavailable.
-    - error — requested information does not exist.
-    - techerror — technical access problem.
+    If a technical problem prevents reliable selector generation,
+    do NOT invent selectors or extract data from that page.
 
-    If a technical problem prevents selector generation, do not extract data from that page. Return method = "techerror".
+    Return method = "techerror".
 
-    Use this selector message:
+    Use exactly this explanation:
+
     "AI could not retrieve the selector. Please check your internet connection or VPN status."
 
-    For not_in_stock, use:
-    "Product is out of stock or unavailable."
+    ==============================
+    5.4. FINAL CLASSIFICATION PRIORITY
+    ==============================
+
+    Before selecting a method, determine the actual reason
+    why the requested value cannot be extracted.
+
+    Follow this priority:
+
+    1. Technical access problem -> "techerror".
+    2. Product or offer unavailable, expired, deleted, or inactive
+    -> "not_in_stock".
+    3. Requested information logically does not exist
+    -> "error".
+    4. Value exists in element text -> "text".
+    5. Value exists in an HTML attribute -> "attribute".
+
+    Never confuse:
+
+    - "not_in_stock" — the product or offer is unavailable.
+    - "error" — the requested information logically does not exist.
+    - "techerror" — a technical problem prevents access.
+
+    Do not guess. Inspect the website's actual content and context
+    before choosing a method.
 
     ==============================
     6. EXPLANATION LANGUAGE

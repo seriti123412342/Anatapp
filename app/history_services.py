@@ -93,7 +93,10 @@ async def update_histories_servc(session: SessionDep, page, browser):
                     None
                 )
 
-
+                print("FIELD:", field["key"])
+                print("SELECTOR:", selector)
+                print("METHOD:", selector.get("method") if selector else None)
+                
                 if selector and selector.get("method") == "not_in_stock":
                     result.append({
                         "entity_id": item.id,
@@ -106,7 +109,8 @@ async def update_histories_servc(session: SessionDep, page, browser):
                     })
                     continue
 
-                print("Упс! Данные для парсера изменились, уже исправляем")
+
+                print(f"Упс! Данные для парсера {field["key"]} от entity {item.id}изменились, уже исправляем")
 
                 ques = Question(
                     text=guide.text_in_prompt,
@@ -125,7 +129,19 @@ async def update_histories_servc(session: SessionDep, page, browser):
                     broken_ip_domains.append(domain)
                     skip_item = True
                     break
-                                
+
+                if selector and selector.get("method") == "not_in_stock":
+                    result.append({
+                        "entity_id": item.id,
+                        "entity_title": item.title,
+                        "key": field["key"],
+                        "url": guide.url,
+                        "history_value": None,
+                        "differences": None,
+                        "final": f"Внимание! Данные для поля «{field['key']}» указывают на отсутствие товара в наличии. Рекомендуем проверить страницу позже."
+                    })
+                    
+                
                 guide = new_item.guide
                 item = new_item
 
