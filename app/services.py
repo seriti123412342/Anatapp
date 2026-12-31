@@ -197,10 +197,11 @@ async def update_entity_from_url(ques: Question, session: SessionDep, browser: B
 
     try:
         page = await context.new_page()
-        await page.goto(url, wait_until="commit", timeout=30000)
-
-
-        
+        try:
+            await page.goto(url, wait_until="commit", timeout=30000)
+        except Exception as e:
+            print(f"Не удалось открыть {url}: {e}")
+            return None, False 
         await page.wait_for_timeout(6000)
         html = await page.content()
     finally:
